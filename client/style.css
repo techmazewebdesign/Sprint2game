@@ -106,3 +106,8 @@ table.rows th, table.rows td { text-align: left; padding: 4px 8px; border-bottom
 .toast .say, .toast .note { font-size: .92rem; }
 @media (max-width: 700px) { .playing .top { display: none; } .playing .hud > div:first-child { display: none; } .playing .stage { height: calc(100dvh - 120px); min-height: 360px; } .top { padding-bottom: 6px; } .brand { font-size: 1.25rem; } .hud { gap: 6px 12px; } .hud h2 { font-size: 1.3rem; } .hud .eyebrow { font-size: .85rem; } .hud .stat { font-size: 1rem; } .hud .bar { width: 84px; height: 12px; } .hud .btn { min-height: 40px; padding: 0 10px; font-size: .82rem; box-shadow: 3px 3px 0 var(--line); } .hud .row { gap: 8px; } #app { gap: 10px; padding-block: 10px 32px; } .stage { height: 64vh; } .playing .stage { height: calc(100dvh - 120px); } .sheet { top: auto; left: 8px; right: 8px; bottom: 8px; width: auto; max-height: 84%; } }
 @media (prefers-reduced-motion: reduce) { .flow { animation: none; } .btn:active { transform: none; } }
+
+/* Compact phone layout and native question selection. */
+.iface select { min-height: 50px; width:100%; padding: 10px 12px; border:3px solid var(--line); border-radius:8px; background:white; color:#150a2b; font:500 16px var(--text); }
+.quick-actions { gap:8px; } .quick-actions .btn { flex:1 1 165px; } .sheet { overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
+@media (max-width: 700px) { .hud .btn { min-height:44px; } .playing .stage { min-height:320px; height: min(64vh, 550px); height: min(64dvh, 550px); } .joy { width:92px;height:92px;left:10px;bottom:10px; } .act { right:10px; bottom:10px; } .quick-actions .btn { flex:1 1 100%; } .sheet { max-height:92%; } .rows td,.rows th { overflow-wrap:anywhere; } }

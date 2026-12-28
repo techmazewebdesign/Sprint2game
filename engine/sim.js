@@ -347,7 +347,7 @@
     }
     var unrev = mission.faults.filter(function (f) { return state.faults[f.id].status === 'fixed' && !state.faults[f.id].reviewed; });
     if (unrev.length) return 'Answer the review question for the fault you fixed.';
-    if (!state.rerun || !state.rerun.pass) return 'The flow is back. Rerun the order with a second count to prove the fix.';
+    if (!state.rerun || !state.rerun.pass) return 'The flow is back. Rerun a different question to prove the fix.';
     if (!state.evaluation || !state.evaluation.pass) return 'Run the evaluation on cases the pipeline has not seen.';
     return 'Everything passes. Open the deploy gate.';
   }
@@ -381,7 +381,7 @@
     return {
       rules: VERSION, missionId: mission.id, seed: state.seed, seq: state.seq, status: state.status,
       pressure: state.pressure, coins: state.coins, stars: state.stars, pauseHint: state.pauseHint,
-      answer: { text: mission.answerTexts && mission.answerTexts[sim.answer]
+      answer: { text: sim.answer === 'complete' && mission.explanations && mission.explanations[sim.fields.topic] ? mission.explanations[sim.fields.topic] : mission.answerTexts && mission.answerTexts[sim.answer]
         ? mission.answerTexts[sim.answer].replace('{topic}', (mission.names && mission.names[sim.fields.topic]) || sim.fields.topic)
         : money(mission, sim.answer), bad: d.flags ? sim.answer !== want.answer : null },
       segments: segments, faults: faults, checklist: checklist(mission, state),

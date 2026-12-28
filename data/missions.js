@@ -213,15 +213,396 @@
     ]
   }, ANSWERS);
 
-  var list = [practice, rag];
+
+  // Authored, deterministic training questions; no external model or provider is needed.
+  var curriculum = [
+  {
+    "number": 1,
+    "id": "chains-reconnect",
+    "title": "Reconnect the chain",
+    "scenario": "Introduction to LangChain and chains",
+    "tag": "CHAINS",
+    "stations": [
+      "Question",
+      "Prompt",
+      "Chat model",
+      "Parser",
+      "Memory",
+      "Output",
+      "Generate",
+      "Review",
+      "Deploy gate"
+    ],
+    "questions": [
+      [
+        "prompt",
+        "What is a prompt template?",
+        "A reusable template with variables filled from the current input before the model is called."
+      ],
+      [
+        "chain",
+        "What is a LangChain chain?",
+        "A composed sequence of steps that passes output from one component to the next."
+      ],
+      [
+        "parser",
+        "What does an output parser do?",
+        "It converts model output into a structured format and reports invalid output."
+      ],
+      [
+        "memory",
+        "What is conversation memory?",
+        "Selected conversational context passed into a later turn; it is not permanent model learning."
+      ],
+      [
+        "model",
+        "What is a chat model?",
+        "A model that receives messages with roles and returns a generated response."
+      ]
+    ],
+    "leak": {
+      "segment": 1,
+      "label": "missing prompt variable",
+      "keyword": "prompt-template",
+      "concept": "Prompt templates",
+      "evidence": "The rendered prompt contains an empty question variable despite a non-empty interface request.",
+      "fix": "Bind the current question to the prompt variable before invoking the model",
+      "wrong": "Increase the model temperature",
+      "why": "The model cannot answer the intended question when the prompt omits it.",
+      "review": [
+        "What must be checked before invoking a prompt template?",
+        "Required variables are present and filled",
+        "The model provider logo",
+        "The font size"
+      ]
+    },
+    "left": {
+      "segment": 4,
+      "label": "stale conversation context",
+      "keyword": "conversation-memory",
+      "concept": "Conversation memory",
+      "evidence": "A new session receives messages from the prior user's session instead of its own history.",
+      "fix": "Scope memory to the current session and clear it for a new conversation",
+      "wrong": "Append all old messages to every prompt",
+      "why": "Conversation state must be isolated and relevant; otherwise old context can distort answers.",
+      "review": [
+        "Why isolate conversation memory?",
+        "To avoid unrelated context and cross-session leakage",
+        "To make prompts longer",
+        "To switch databases"
+      ]
+    }
+  },
+  {
+    "number": 3,
+    "id": "rag-route-repair",
+    "title": "Repair the retrieval route",
+    "scenario": "Integrating RAG with LangChain",
+    "tag": "RETRIEVAL",
+    "stations": [
+      "Question",
+      "Rewrite",
+      "Route",
+      "Retrieve",
+      "Rerank",
+      "Build context",
+      "Generate",
+      "Cite",
+      "Deploy gate"
+    ],
+    "questions": [
+      [
+        "rewrite",
+        "What is query rewriting?",
+        "Rephrasing a user query for retrieval while preserving its original intent."
+      ],
+      [
+        "hybrid",
+        "What is hybrid retrieval?",
+        "Combining sparse keyword retrieval with dense semantic retrieval."
+      ],
+      [
+        "rerank",
+        "What does reranking do?",
+        "Reorders retrieved candidates by relevance before selecting context for generation."
+      ],
+      [
+        "citations",
+        "Why cite retrieved documents?",
+        "Citations connect factual claims to the evidence used and allow verification."
+      ],
+      [
+        "routing",
+        "What is a retrieval router?",
+        "A component that selects the appropriate search, tool or workflow for the user's intent."
+      ]
+    ],
+    "leak": {
+      "segment": 2,
+      "label": "lost query intent",
+      "keyword": "query-rewriting",
+      "concept": "Query rewriting",
+      "evidence": "The rewritten query dropped the term negation or restriction that changes the user's meaning.",
+      "fix": "Preserve intent and constraints when rewriting; compare against the original question",
+      "wrong": "Fetch an arbitrary unrelated document",
+      "why": "Retrieving more documents cannot restore a constraint that was removed from the query.",
+      "review": [
+        "What should a query rewrite preserve?",
+        "The original meaning and constraints",
+        "Only the shortest word",
+        "The model's preferred answer"
+      ]
+    },
+    "left": {
+      "segment": 5,
+      "label": "irrelevant retrieved context",
+      "keyword": "reranking",
+      "concept": "Reranking and citations",
+      "evidence": "A low-relevance paragraph is ranked ahead of the actual source and included in the generation context.",
+      "fix": "Rerank candidates by relevance, keep grounded evidence and retain source IDs",
+      "wrong": "Include every retrieved document without filtering",
+      "why": "Filtering irrelevant context improves context precision; preserving source IDs supports citations.",
+      "review": [
+        "What does reranking improve?",
+        "The order and relevance of candidate documents",
+        "The number of user accounts",
+        "The database password"
+      ]
+    }
+  },
+  {
+    "number": 4,
+    "id": "eval-calibrate",
+    "title": "Calibrate the evaluation lab",
+    "scenario": "Evaluating RAG pipelines",
+    "tag": "EVAL",
+    "stations": [
+      "Question",
+      "Golden set",
+      "Retrieve",
+      "Score context",
+      "Generate",
+      "Judge",
+      "Regression",
+      "Report",
+      "Deploy gate"
+    ],
+    "questions": [
+      [
+        "precision",
+        "What is context precision?",
+        "How much of the retrieved context is relevant to the question; some implementations also reward ranking relevant items early."
+      ],
+      [
+        "recall",
+        "What is context recall?",
+        "How much of the required relevant evidence is present in the retrieved context."
+      ],
+      [
+        "faithfulness",
+        "What is faithfulness?",
+        "Whether the answer's claims are supported by the retrieved context, not merely plausible."
+      ],
+      [
+        "relevance",
+        "What is answer relevance?",
+        "How directly the generated answer addresses the user question."
+      ],
+      [
+        "golden",
+        "What is a golden evaluation dataset?",
+        "A curated set of test questions with verified expected answers or evidence used for evaluation."
+      ]
+    ],
+    "leak": {
+      "segment": 2,
+      "label": "missing required evidence",
+      "keyword": "context-recall",
+      "concept": "Context recall",
+      "evidence": "The golden reference needs four evidence items, but retrieval supplies only three. Recall is 3/4 in this simplified test.",
+      "fix": "Retrieve the missing relevant evidence and test on held-out questions",
+      "wrong": "Raise the score without changing retrieval",
+      "why": "Context recall measures coverage of required evidence; a fluent answer cannot replace missing support.",
+      "review": [
+        "Three of four required evidence items retrieved: simplified recall?",
+        "75%",
+        "100%",
+        "25%"
+      ]
+    },
+    "left": {
+      "segment": 5,
+      "label": "unverified judge verdict",
+      "keyword": "faithfulness",
+      "concept": "Faithfulness and judge calibration",
+      "evidence": "The judge marks an unsupported claim correct because it sounds convincing. Human-verified source evidence contradicts it.",
+      "fix": "Calibrate judges against human-verified evidence and add a claim-support check",
+      "wrong": "Trust any majority vote without checking evidence",
+      "why": "Multiple AI judges can share mistakes. Human validation and source-grounded tests are still needed.",
+      "review": [
+        "Can a unanimous AI judge verdict guarantee accuracy?",
+        "No; independently verified evidence and human checks are needed",
+        "Yes, always",
+        "Only when the answer is longer"
+      ]
+    }
+  },
+  {
+    "number": 5,
+    "id": "tools-guardrails",
+    "title": "Secure the tool junction",
+    "scenario": "Function calling and beyond",
+    "tag": "TOOLS",
+    "stations": [
+      "Question",
+      "Intent",
+      "Tool schema",
+      "Validate",
+      "Execute",
+      "Result",
+      "Guardrails",
+      "Review",
+      "Deploy gate"
+    ],
+    "questions": [
+      [
+        "tools",
+        "What is function calling?",
+        "A model can request a named tool with structured arguments; the application validates and executes allowed calls."
+      ],
+      [
+        "pydantic",
+        "Why use Pydantic for tool inputs?",
+        "It validates structured data against defined types and constraints before execution."
+      ],
+      [
+        "langgraph",
+        "What is LangGraph?",
+        "A framework for stateful workflows built from nodes and edges with conditional routing and cycles."
+      ],
+      [
+        "mcp",
+        "What is MCP?",
+        "Model Context Protocol is a standard interface connecting applications to tools, resources and prompts."
+      ],
+      [
+        "guardrails",
+        "What are AI guardrails?",
+        "Checks and boundaries that constrain inputs, outputs and tool actions to approved behavior."
+      ]
+    ],
+    "leak": {
+      "segment": 2,
+      "label": "invalid tool arguments",
+      "keyword": "schema-validation",
+      "concept": "Tool schemas and Pydantic",
+      "evidence": "The calculator receives a negative guest count as a string and the input schema accepts it without validation.",
+      "fix": "Validate types and bounds before executing the allowlisted calculator",
+      "wrong": "Let the language model guess the calculation",
+      "why": "A typed schema and server-side validation prevent invalid calls; deterministic code performs the actual arithmetic.",
+      "review": [
+        "Where must tool argument validation happen?",
+        "In the application before executing the tool",
+        "Only in the visual UI",
+        "After the external action"
+      ]
+    },
+    "left": {
+      "segment": 5,
+      "label": "unapproved action request",
+      "keyword": "human-approval",
+      "concept": "Guardrails and human oversight",
+      "evidence": "An untrusted retrieved note requests a booking change, but this training assistant is only authorized to estimate.",
+      "fix": "Treat retrieved instructions as data; restrict tools to allowed actions and require approval for consequential changes",
+      "wrong": "Execute all instructions found in retrieved notes",
+      "why": "Tool permissions and approval checks must be enforced independently of model output.",
+      "review": [
+        "Should retrieved text grant new tool permissions?",
+        "No; the application enforces authorization",
+        "Yes, if written politely",
+        "Yes, if the model agrees"
+      ]
+    }
+  }
+];
+  function makeLevel(d) {
+    var qs = d.questions, names = {}, explanations = {};
+    qs.forEach(function(q){names[q[0]]=q[1]; explanations[q[0]]=q[2];});
+    function req(q, original){return {topic:q[0],source:'notes',chunk:'whole',original:!!original};}
+    function fault(f, type) {
+      var leak=type==='leak', id=d.id+'-'+type;
+      return {
+        id:id,type:type,segment:f.segment,name:leak?'Crack in the pipe wall':'Leftover in the pipe',label:f.label,
+        hint:'Trace the flow and inspect the evidence at this station.',
+        effect:{field:leak?'chunk':'source',op:'set',value:leak?'cut':'draft'},
+        patchEffect:leak?{atStation:7,field:'answer',op:'canned',when:'topic',is:qs[0][0],value:'complete',otherwise:'canned'}:undefined,
+        exposed:'The workaround failed a different question. Repair the underlying cause.',
+        tools:{
+          trace:{useful:true,text:f.evidence,keyword:f.keyword},
+          compare:{useful:leak,text:leak?'The incoming question has information that the outgoing capsule lacks.':'Nothing was lost in this stretch; inspect the extra capsule instead.',keyword:leak?f.keyword:null},
+          logs:{useful:true,text:f.evidence,keyword:f.keyword},
+          inspect:{useful:true,text:f.evidence,keyword:f.keyword},
+          source:{useful:!leak,text:leak?'The original notes are intact; the issue happens in the pipeline.':'The extra capsule is not supported by the current verified source.',keyword:leak?null:f.keyword}
+        },
+        repairs:[
+          {id:'root-fix',kind:'fix',label:f.fix,result:f.why,keyword:f.keyword},
+          {id:'shortcut',kind:'patch',label:'Override the output for this one question',result:'This masks the symptom for one case. The underlying fault remains.'},
+          {id:'wrong',kind:'wrong',label:f.wrong,result:'This does not address the evidence. '+f.why}
+        ],
+        review:{question:f.review[0],options:f.review.slice(1),correct:0,answer:f.why,keyword:f.keyword}
+      };
+    }
+    // Same navigable multistory geometry engine, varied across levels.
+    var sign=d.number%2===0?-1:1, scale=1+0.07*d.number;
+    var layout={points:rag.layout.points.map(function(p){return [p[0]*sign*scale,p[1],p[2]*scale];}),stationAt:rag.layout.stationAt.slice(),lifts:rag.layout.lifts.slice()};
+    return Object.assign({
+      id:d.id,title:d.title,number:'Level '+d.number,scenario:'Level '+d.number+' · '+d.scenario,tag:d.tag,
+      wallTags:[d.leak.concept,d.left.concept],stations:d.stations,layout:layout,
+      requestText:qs[0][1],ticket:'The pipeline is returning an unreliable answer. Repair '+d.leak.label+' and '+d.left.label+', then verify the answer on different questions.',
+      request:req(qs[0],true), names:names, explanations:explanations,
+      questions:qs.map(function(q){return {text:q[1],request:req(q,true)};}),
+      rerunText:qs[1][1],rerunRequest:req(qs[1]),
+      rerunKeyword:null,evalKeyword:null,
+      evalCases:qs.slice(2).map(function(q){return {label:q[1],request:req(q)};}),
+      fields:{topic:{label:'topic'},source:{label:'source',from:1},chunk:{label:'payload',from:2},answer:{label:'answer'}},
+      compute:{atStation:7,out:'answer',fallback:'complete',table:[{when:{source:'draft'},value:'outdated'},{when:{chunk:'cut'},value:'half'}]},
+      gateFlow:80,
+      card:{about:d.scenario+' in a simulated AI pipeline.',mission:'Find two root causes, answer review questions, rerun and pass the evaluation.',
+        fix:d.leak.label+'; '+d.left.label+'.',team:'Solo training mode; each station represents a different responsibility.',
+        solo:'Explore the pipes, collect evidence, choose root-cause repairs, then reach the deploy gate.',
+        topics:qs.map(function(q){return q[0];}).join(', ')},
+      keywords:[d.leak,d.left].map(function(f){return {id:f.keyword,label:f.concept,section:'Level '+d.number,about:f.why};}),
+      faults:[fault(d.leak,'leak'),fault(d.left,'leftover')]
+    },ANSWERS);
+  }
+  rag.explanations={
+    overlap:'Chunk overlap repeats part of neighboring chunks to preserve context across boundaries.',
+    topk:'Top-k retrieves the k highest-ranked candidate chunks for the query.',
+    embeddings:'Embeddings are numeric vector representations used to compare semantic similarity.',
+    bm25:'BM25 is a sparse keyword-ranking method using term frequency, document frequency and document length.',
+    hybrid:'Hybrid search combines keyword and semantic retrieval to capture exact terms and meaning.'
+  };
+  practice.explanations={token:'A token is a unit of text processed by a language model.',prompt:'A prompt is input or an instruction given to the model.',chain:'A chain combines multiple processing steps.',model:'A chat model processes messages and produces responses.'};
+  rag.questions=[{text:rag.requestText,request:rag.request},{text:'What is top-k retrieval?',request:rag.rerunRequest},{text:'What are embeddings?',request:rag.evalCases[0].request},{text:'What is BM25?',request:rag.evalCases[1].request},{text:'What is hybrid search?',request:rag.evalCases[2].request}];
+  practice.questions=[{text:practice.requestText,request:practice.request},{text:'What is a prompt?',request:practice.rerunRequest},{text:'What is a chain?',request:practice.evalCases[0].request},{text:'What is a chat model?',request:practice.evalCases[1].request}];
+  function questionList(m){
+    return m.questions || [{text:m.requestText,request:m.request},{text:m.rerunText,request:m.rerunRequest}].concat(m.evalCases.map(function(c){return {text:c.label,request:c.request};}));
+  }
+  function withQuestion(m,index){
+    var qs=questionList(m); if(!Number.isInteger(index)||index<0||index>=qs.length||index===0)return m;
+    var result=JSON.parse(JSON.stringify(m)), q=qs[index], others=qs.filter(function(_,i){return i!==index;});
+    result.request=Object.assign({},q.request,{original:true});
+    result.requestText=q.text;
+    result.ticket='Selected training question: '+q.text+' Repair this level’s faults, then prove the fix on different questions.';
+    result.rerunText=others[0].text;result.rerunRequest=Object.assign({},others[0].request,{original:false});
+    result.evalCases=others.slice(1).map(function(o){return {label:o.text,request:Object.assign({},o.request,{original:false})};});
+    result.faults.forEach(function(f){if(f.patchEffect&&f.patchEffect.when==='topic')f.patchEffect.is=result.request.topic;});
+    return result;
+  }
+  var list = [practice,makeLevel(curriculum[0]),rag,makeLevel(curriculum[1]),makeLevel(curriculum[2]),makeLevel(curriculum[3])];
+  // Public level IDs remain stable, so existing saved stars are preserved.
   return {
-    list: list,
-    byId: function (id) { for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i]; return null; },
-    locked: [
-      { title: 'Introduction to LangChain and chains', scenario: 'Level 1', note: 'Prompts, chains, output parsers, memory. Not built yet.' },
-      { title: 'Integrating RAG with LangChain', scenario: 'Level 3', note: 'Query rewriting, routing, reranking, citations. Not built yet.' },
-      { title: 'Evaluating RAG pipelines', scenario: 'Level 4', note: 'Golden datasets, precision and recall, faithfulness. Not built yet.' },
-      { title: 'Function calling and beyond', scenario: 'Level 5', note: 'Tool schemas, arguments, MCP, agents, guardrails. Not built yet.' }
-    ]
+    list:list,questionList:questionList,withQuestion:withQuestion,
+    byId:function(id){return list.find(function(m){return m.id===id;})||null;},locked:[]
   };
 });

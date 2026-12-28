@@ -5,7 +5,7 @@ const root = path.join(__dirname, '..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
 const out = [
   '<title>AI Pipeline Rescue</title>',
-  '<meta name="claude:search" content="AI Pipeline Rescue is a learning game built from Sprint 2 material on RAG. You follow a question as it flows through a painted pipe, find a leak and a leftover, pick a tool, repair the cause and open the deploy gate. A graffiti-styled puzzle and debugging game with a practice pipe and one RAG level about chunking and stale data.">',
+  '<meta name="claude:search" content="AI Pipeline Rescue is a learning game built from Sprint 2 material on RAG. You follow a question as it flows through a painted pipe, find a leak and a leftover, pick a tool, repair the cause and open the deploy gate. A graffiti-styled puzzle and debugging game with a practice pipe and five playable Sprint 2 levels.">',
   '<meta name="claude:viewport-fit-sides" content="cover">',
   '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bangers&family=Permanent+Marker&family=Rubik:wght@400;500;600;700&family=Rubik+Wet+Paint&display=swap">',
   '<style>\n' + read('client/style.css') + '</style>',
@@ -23,7 +23,7 @@ console.log('Wrote dist/pipeline-rescue.html (' + out.length + ' bytes)');
 
 /* docs/: the same game as a complete static site (GitHub Pages, or any web folder). No server needed. */
 const page = '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n' +
-  '<meta name="description" content="A 3D learning game built from Sprint 2 material: walk through glass pipes, fix a leak and a leftover in a RAG pipeline, and open the deploy gate.">\n' +
+  '<meta name="description" content="A 3D learning game built from Sprint 2 material: walk through 3D glass pipes, repair five AI pipeline levels, practice 29 training questions, and open the deploy gate.">\n' +
   out.split('\n').filter((l) => !l.startsWith('<meta name="claude:')).join('\n')
     .replace('<div id="app"></div>', '</head>\n<body>\n<div id="app"></div>')
     .replace('https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js', 'vendor/three.min.js') + '\n</body>\n</html>\n';

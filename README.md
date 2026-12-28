@@ -1,13 +1,11 @@
-# AI Pipeline Rescue (stage 1: first playable)
+# AI Pipeline Rescue — Sprint 2 (all five levels)
 
 A learning game built from the Sprint 2 material. A question enters the pipeline and
 flows through it as a current. Every station is a step from the roadmap and every fault
 is a keyword going wrong. Find the leak and the leftover, pick the right tool, fix the
 cause, prove it, and open the deploy gate. There are no app scenarios.
 
-Stage 1 contains: the practice pipe, Level 2 "Restore the source" (RAG: chunking and
-stale data), level cards, the deploy gate, the post-mortem and a small field notebook.
-Solo only. Team play and Levels 1, 3, 4 and 5 come in later stages.
+Includes the practice pipe and all five numbered levels: LangChain chains, RAG foundations, RAG integration, RAG evaluation, and function calling. Pick from 29 authored training questions, repair faults, answer reviews, rerun and evaluate. Progress is saved locally. Solo only; the simulation does not call real AI services or tools. Touch controls and a flat-view fallback are available.
 
 ## The 3D world
 
