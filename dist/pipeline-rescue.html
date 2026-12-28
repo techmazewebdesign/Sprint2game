@@ -1,0 +1,1806 @@
+<title>AI Pipeline Rescue</title>
+<meta name="claude:search" content="AI Pipeline Rescue is a learning game built from Sprint 2 material on RAG. You follow a question as it flows through a painted pipe, find a leak and a leftover, pick a tool, repair the cause and open the deploy gate. A graffiti-styled puzzle and debugging game with a practice pipe and one RAG level about chunking and stale data.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bangers&family=Permanent+Marker&family=Rubik:wght@400;500;600;700&family=Rubik+Wet+Paint&display=swap">
+<style>
+/* One world: the inside of a painted pipe at night. Purple walls, pink and acid-green paint,
+   thick ink outlines, hard comic shadows. A single dark look by design. */
+:root {
+  color-scheme: dark;
+  --page: #170d2e; --wall: #22123f; --panel: #2a1850; --ink: #f6f0ff; --muted: #c9b9ee; --line: #07030f;
+  --pink: #ff3fa4; --acid: #b6ff3c; --cyan: #37e0ff; --sun: #ffd23f; --hot: #ff8a1f;
+  --good: #b6ff3c; --warn: #ffd23f; --bad: #ff7d8f;
+  --sc-bg: #1b0f36; --sc-brick: #2b1856; --sc-shell: #7a48d6; --sc-water: #0e3a63; --sc-glass: #c9f6ff; --sc-flow: #37e0ff;
+  --sc-station: #46307a; --sc-text: #ffffff; --sc-dim: #b7a3e6; --sc-good: #b6ff3c; --sc-warn: #ffd23f; --sc-bad: #ff5c7a; --sc-suit: #ff8a1f;
+  --sc-cap: #ffffff; --sc-cap-ink: #150a2b; --sc-cap-bad: #ffd9e0; --sc-cap-bad-ink: #5a0618; --sc-lump: #8a5a2b; --sc-lump-ink: #ffe9c2;
+  --display: 'Bangers', 'Impact', 'Arial Narrow Bold', sans-serif;
+  --text: 'Rubik', 'Segoe UI', system-ui, sans-serif;
+  --paint: 'Rubik Wet Paint', 'Bangers', 'Impact', sans-serif;
+  --marker: 'Permanent Marker', 'Comic Sans MS', cursive;
+}
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--ink); font: 16px/1.5 var(--text);
+  background-color: var(--page);
+  background-image: linear-gradient(var(--wall) 2px, transparent 2px), linear-gradient(90deg, var(--wall) 2px, transparent 2px);
+  background-size: 96px 40px; }
+#app { max-width: 1320px; margin: 0 auto; padding-block: 16px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 18px; }
+h1, h2, h3 { font-family: var(--display); font-weight: 400; letter-spacing: .04em; margin: 0; text-wrap: balance; line-height: 1.1; }
+h1 { font-size: clamp(2.2rem, 7vw, 4rem); color: var(--pink); text-shadow: 3px 3px 0 var(--line), -1px -1px 0 var(--line), 5px 5px 0 var(--acid); }
+h2 { font-size: 1.7rem; color: var(--acid); text-shadow: 2px 2px 0 var(--line); }
+h3 { font-size: 1.3rem; color: var(--sun); }
+p { margin: 0; }
+.top { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; padding-bottom: 12px;
+  border-bottom: 10px solid transparent; border-image: repeating-linear-gradient(-45deg, var(--sun) 0 14px, var(--line) 14px 28px) 10; }
+.brand { font: 400 1.7rem var(--paint); color: var(--acid); text-shadow: 2px 2px 0 var(--line); transform: rotate(-2deg); }
+.mode { font-size: .82rem; font-weight: 600; padding: 4px 10px; border: 2px solid var(--line); border-radius: 6px; background: var(--acid); color: var(--line); }
+.mode.off { background: var(--sun); }
+.eyebrow { font: 400 1rem var(--marker); color: var(--cyan); }
+.row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.stack { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.panel { background: var(--panel); border: 3px solid var(--line); border-radius: 10px; padding: 16px; min-width: 0; box-shadow: 6px 6px 0 var(--line); }
+.lede { max-width: 62ch; color: var(--muted); }
+.btn { min-height: 46px; padding: 0 18px; border-radius: 8px; border: 3px solid var(--line); background: var(--wall); color: var(--ink);
+  font: 600 .95rem var(--text); cursor: pointer; text-align: left; box-shadow: 4px 4px 0 var(--line); }
+.btn:hover { background: var(--pink); color: var(--line); }
+.btn:hover small { color: var(--line); }
+.btn:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--line); }
+.btn.primary { background: var(--sun); color: var(--line); }
+.btn.primary:hover { background: var(--acid); }
+.btn.used { border-style: dashed; color: var(--muted); box-shadow: none; }
+.btn.wide { width: 100%; padding: 10px 14px; height: auto; }
+.btn small { display: block; font-weight: 400; color: var(--muted); }
+.btn.primary small { color: var(--line); }
+:focus-visible { outline: 3px solid var(--cyan); outline-offset: 3px; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 18px; }
+.tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); gap: 12px; }
+.missions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr)); gap: 18px; }
+.mcard { display: flex; flex-direction: column; gap: 8px; }
+.mcard.locked { border-style: dashed; box-shadow: none; background: transparent; color: var(--muted); }
+.mcard.locked h3 { color: var(--muted); }
+.stars { letter-spacing: .12em; font-size: 1.5rem; color: var(--sun); text-shadow: 2px 2px 0 var(--line); }
+.note { background: var(--cyan); color: var(--line); border: 3px solid var(--line); border-radius: 8px; padding: 10px 12px; font-weight: 500; box-shadow: 4px 4px 0 var(--line); }
+.say { border-radius: 8px; padding: 10px 12px; border: 3px solid var(--line); background: var(--wall); }
+.say.good { border-color: var(--good); } .say.bad { border-color: var(--bad); } .say.warn { border-color: var(--warn); }
+.tag { display: inline-block; font: 400 1rem var(--display); letter-spacing: .08em; padding: 1px 10px; border-radius: 4px; border: 2px solid var(--line); color: var(--line); transform: rotate(-2deg); }
+.tag.leak, .tag.bad { background: var(--bad); } .tag.leftover, .tag.warn { background: var(--warn); } .tag.good { background: var(--good); }
+ul.plain { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.ev { padding: 8px 10px; border-radius: 8px; border: 2px solid var(--cyan); background: var(--wall); }
+.ev b { display: block; font: 400 .95rem var(--marker); color: var(--cyan); }
+.ev.none { border: 2px dashed var(--muted); color: var(--muted); }
+.ev.none b { color: var(--muted); }
+.check { display: flex; justify-content: space-between; gap: 12px; padding: 8px 10px; border: 2px solid var(--muted); border-radius: 8px; background: var(--wall); font-variant-numeric: tabular-nums; }
+.check.pass { border-color: var(--good); } .check span:last-child { font-weight: 600; text-align: right; }
+.check.pass span:last-child { color: var(--good); }
+dl.card { margin: 0; display: grid; grid-template-columns: minmax(90px, 150px) 1fr; gap: 10px 16px; }
+dl.card dt { font: 400 1.2rem var(--display); letter-spacing: .05em; color: var(--sun); } dl.card dd { margin: 0; max-width: 65ch; }
+@media (max-width: 520px) { dl.card { grid-template-columns: 1fr; gap: 2px 0; } dl.card dd { margin-bottom: 10px; } }
+.hud { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; justify-content: space-between; }
+.hud .stat { font: 400 1.2rem var(--display); letter-spacing: .05em; font-variant-numeric: tabular-nums; }
+.bar { width: 160px; max-width: 40vw; height: 16px; border-radius: 4px; border: 3px solid var(--line); background: var(--wall); overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--cyan); }
+.scene { background: var(--sc-bg); border: 4px solid var(--line); border-radius: 12px; overflow-x: auto; box-shadow: 8px 8px 0 var(--line); }
+.scene svg { display: block; margin: 0 auto; height: auto; font-family: var(--text); }
+.flow { stroke-dasharray: 14 18; animation: flow 1s linear infinite; }
+@keyframes flow { to { stroke-dashoffset: -32; } }
+.hit { cursor: pointer; fill: transparent; stroke: transparent; stroke-width: 4; }
+.hit:hover, .hit:focus-visible, .hit.on { stroke: var(--acid); stroke-dasharray: 8 6; outline: none; }
+.iface { display: flex; flex-direction: column; gap: 12px; max-width: 560px; }
+.iface input { min-height: 50px; padding: 0 14px; border-radius: 8px; border: 3px solid var(--line); background: #ffffff; color: #150a2b; font: 500 1rem var(--text); width: 100%; }
+.kw { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 18px; }
+.kw .panel.todo { border-style: dashed; box-shadow: none; background: transparent; color: var(--muted); }
+.kw .panel.todo h3 { color: var(--muted); }
+table.rows { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+table.rows th, table.rows td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--muted); font-size: .9rem; }
+.stage { position: relative; height: min(74vh, 720px); min-height: 420px; background: var(--sc-bg); border: 4px solid var(--line); border-radius: 12px; overflow: hidden; box-shadow: 8px 8px 0 var(--line); }
+#view3d { position: absolute; inset: 0; }
+#view3d canvas { display: block; cursor: grab; }
+.where { position: absolute; left: 14px; top: 12px; padding: 4px 12px; background: var(--sun); color: var(--line); border: 3px solid var(--line); border-radius: 6px; font: 400 1.2rem var(--display); letter-spacing: .05em; }
+.joy { position: absolute; left: 18px; bottom: 18px; width: 112px; height: 112px; border-radius: 50%; border: 3px solid var(--line); background: rgba(255, 255, 255, .16); touch-action: none; }
+.joy i { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; background: var(--sun); border: 3px solid var(--line); }
+@media (pointer: fine) { .joy { display: none; } }
+.act { position: absolute; right: 18px; bottom: 18px; max-width: 62%; min-height: 54px; font-size: 1.05rem; }
+.sheet { position: absolute; top: 10px; right: 10px; bottom: 10px; width: min(440px, calc(100% - 20px)); overflow: auto; background: var(--panel); border: 3px solid var(--line); border-radius: 10px; padding: 14px; box-shadow: 6px 6px 0 var(--line); }
+.zoom { position: absolute; right: 14px; top: 12px; display: flex; flex-direction: column; gap: 8px; }
+.zoom .btn { min-height: 44px; width: 44px; padding: 0; text-align: center; font-size: 1.3rem; }
+.sheethead { position: sticky; top: -14px; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: -14px -14px 12px; padding: 10px 14px; background: var(--panel); border-bottom: 3px solid var(--line); }
+.sheethead b { font: 400 1.4rem var(--display); letter-spacing: .05em; color: var(--acid); }
+.sheethead .btn { min-height: 44px; }
+.toast { position: absolute; left: 14px; top: 58px; width: min(460px, calc(100% - 28px)); gap: 8px; }
+.toast .say, .toast .note { font-size: .92rem; }
+@media (max-width: 700px) { .playing .top { display: none; } .playing .hud > div:first-child { display: none; } .playing .stage { height: calc(100dvh - 120px); min-height: 360px; } .top { padding-bottom: 6px; } .brand { font-size: 1.25rem; } .hud { gap: 6px 12px; } .hud h2 { font-size: 1.3rem; } .hud .eyebrow { font-size: .85rem; } .hud .stat { font-size: 1rem; } .hud .bar { width: 84px; height: 12px; } .hud .btn { min-height: 40px; padding: 0 10px; font-size: .82rem; box-shadow: 3px 3px 0 var(--line); } .hud .row { gap: 8px; } #app { gap: 10px; padding-block: 10px 32px; } .stage { height: 64vh; } .playing .stage { height: calc(100dvh - 120px); } .sheet { top: auto; left: 8px; right: 8px; bottom: 8px; width: auto; max-height: 84%; } }
+@media (prefers-reduced-motion: reduce) { .flow { animation: none; } .btn:active { transform: none; } }
+</style>
+<div id="app"></div>
+<script>
+/* AI Pipeline Rescue - simulation engine (rule set v0.1.0).
+   Runs unchanged on the server (authoritative) and in the browser (offline solo mode).
+   The pipeline is a chain of stations; data flows through the segments between them.
+   Faults are data. Everything the screen shows is computed from this model. */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.PipelineSim = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  var VERSION = '0.1.0';
+  var LIMITS = { wrongTool: 6, wrongRepair: 10, resumePressure: 40, maxActions: 500 };
+  /* Difficulty changes what a mistake costs and how much the game points out. It never changes the content. */
+  var DIFF = {
+    junior: { label: 'Junior', about: 'Hints on. Wrong values are marked. Mistakes cost little.', wrongTool: 4, wrongRepair: 6, start: 100, resume: 50, hints: true, flags: true, coins: 1 },
+    mid: { label: 'Mid', about: 'Hints available. Wrong values are marked. Mistakes cost more.', wrongTool: 6, wrongRepair: 10, start: 100, resume: 40, hints: true, flags: true, coins: 1 },
+    senior: { label: 'Senior', about: 'No hints. Wrong values are not marked: read the capsules yourself. Less pressure to spare.', wrongTool: 10, wrongRepair: 15, start: 80, resume: 30, hints: false, flags: false, coins: 1.5 },
+    incident: { label: 'Incident', about: 'No hints, no marks, and little pressure. Every wrong tool hurts.', wrongTool: 14, wrongRepair: 20, start: 60, resume: 20, hints: false, flags: false, coins: 2 }
+  };
+  function rulesOf(state) { return DIFF[state.difficulty] || DIFF.mid; }
+  var COINS = { rightToolFirst: 10, properRepair: 20, review: 10, rerun: 5, evaluation: 5 };
+
+  var TOOLS = [
+    { id: 'trace', label: 'Trace the flow', about: 'See what enters and what leaves this stretch of pipe.' },
+    { id: 'compare', label: 'Compare input and output', about: 'Put what the interface sent next to what arrived.' },
+    { id: 'logs', label: 'Read the logs', about: 'Read what the stations wrote down while working.' },
+    { id: 'inspect', label: 'Inspect a capsule', about: 'Open one capsule and read its value and its label.' },
+    { id: 'source', label: 'Check the source', about: 'Look up the document the data claims to come from.' }
+  ];
+
+  function clone(x) { return JSON.parse(JSON.stringify(x)); }
+
+  function hashSeed(s) {
+    var h = 2166136261 >>> 0;
+    s = String(s);
+    for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    return h >>> 0;
+  }
+  function rng(seed) {
+    var a = hashSeed(seed);
+    return function () {
+      a = (a + 0x6D2B79F5) >>> 0;
+      var t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function shuffled(list, rand) {
+    var a = list.slice();
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(rand() * (i + 1));
+      var t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+
+  /* ---------- mission validation: reject bad content at startup ---------- */
+  function validateMission(m) {
+    var e = [];
+    function need(c, msg) { if (!c) e.push(msg); }
+    need(m && typeof m === 'object', 'mission must be an object');
+    if (!m || typeof m !== 'object') return e;
+    need(typeof m.id === 'string' && /^[a-z0-9-]{1,40}$/.test(m.id), 'id must be lower-case letters, digits and hyphens');
+    need(typeof m.title === 'string' && m.title, 'title is required');
+    need(Array.isArray(m.stations) && m.stations.length >= 3, 'stations needs at least 3 entries');
+    need(m.request && typeof m.request === 'object', 'request is required');
+    need(m.rerunRequest && typeof m.rerunRequest === 'object', 'rerunRequest is required');
+    need(Array.isArray(m.evalCases) && m.evalCases.length > 0, 'evalCases needs at least one case');
+    need(m.fields && typeof m.fields === 'object', 'fields is required');
+    need(m.compute && typeof m.compute.atStation === 'number' && (Array.isArray(m.compute.of) || Array.isArray(m.compute.table)), 'compute is required');
+    need(typeof m.gateFlow === 'number' && m.gateFlow > 0 && m.gateFlow <= 100, 'gateFlow must be 1-100');
+    need(m.card && ['about', 'mission', 'fix', 'team', 'solo', 'topics'].every(function (k) { return typeof m.card[k] === 'string' && m.card[k]; }), 'card needs about, mission, fix, team, solo, topics');
+    need(Array.isArray(m.faults) && m.faults.length > 0, 'faults needs at least one fault');
+    var nSeg = Array.isArray(m.stations) ? m.stations.length - 1 : 0;
+    var ids = {};
+    (m.faults || []).forEach(function (f, i) {
+      var p = 'fault ' + (f && f.id || i) + ': ';
+      need(f && typeof f.id === 'string', p + 'id is required');
+      if (!f) return;
+      need(!ids[f.id], p + 'duplicate id'); ids[f.id] = 1;
+      need(f.type === 'leak' || f.type === 'leftover', p + 'type must be leak or leftover');
+      need(Number.isInteger(f.segment) && f.segment >= 0 && f.segment < nSeg, p + 'segment out of range');
+      need(f.effect && typeof f.effect.field === 'string', p + 'effect is required');
+      need(f.tools && TOOLS.every(function (t) { return f.tools[t.id] && typeof f.tools[t.id].text === 'string' && typeof f.tools[t.id].useful === 'boolean'; }), p + 'every tool needs text and useful');
+      need(f.tools && TOOLS.some(function (t) { return f.tools[t.id] && f.tools[t.id].useful; }), p + 'at least one tool must be useful');
+      need(Array.isArray(f.repairs) && f.repairs.filter(function (r) { return r.kind === 'fix'; }).length === 1, p + 'exactly one repair of kind fix');
+      (f.repairs || []).forEach(function (r) {
+        need(r && typeof r.id === 'string' && typeof r.label === 'string' && typeof r.result === 'string', p + 'repair needs id, label, result');
+        need(r && ['fix', 'patch', 'through', 'wrong'].indexOf(r.kind) >= 0, p + 'repair kind must be fix, patch, through or wrong');
+      });
+      need(f.review && typeof f.review.question === 'string' && Array.isArray(f.review.options) && Number.isInteger(f.review.correct) && f.review.correct >= 0 && f.review.correct < f.review.options.length && typeof f.review.answer === 'string', p + 'review is incomplete');
+    });
+    return e;
+  }
+
+  /* ---------- the pipeline model ---------- */
+  function applyEffect(fields, eff) {
+    if (eff.op === 'firstDigit') fields[eff.field] = Number(String(fields[eff.field]).charAt(0));
+    else if (eff.op === 'set') fields[eff.field] = eff.value;
+    else if (eff.op === 'times') fields[eff.field] = fields[eff.field] * eff.value;
+    else if (eff.op === 'canned') fields[eff.field] = fields[eff.when] === eff.is ? eff.value : eff.otherwise;
+  }
+  function fmt(mission, key, value) {
+    var f = mission.fields[key] || { label: key, fmt: 'int' };
+    return f.label + ': ' + (f.fmt === 'eur' ? '\u20ac' + Number(value).toLocaleString('en-US') : String(value));
+  }
+  function money(mission, value) {
+    if (mission.answerLabels && mission.answerLabels[value]) return mission.answerLabels[value];
+    var f = mission.fields[mission.compute.out] || {};
+    return f.fmt === 'eur' ? '\u20ac' + Number(value).toLocaleString('en-US') : String(value);
+  }
+
+  /* statusOf(faultId) -> 'open' | 'patched' | 'through' | 'fixed' */
+  function run(mission, statusOf, request) {
+    var fields = {};
+    Object.keys(request).forEach(function (k) { if (k !== 'original') fields[k] = request[k]; });
+    var original = !!request.original;
+    var flow = 1, segs = [], nSeg = mission.stations.length - 1;
+    for (var i = 0; i < nSeg; i++) {
+      if (mission.compute.atStation === i) {
+        var c = mission.compute;
+        if (c.table) {
+          var val = c.fallback;
+          for (var t = 0; t < c.table.length; t++) {
+            var w = c.table[t].when, hit = Object.keys(w).every(function (k) { return fields[k] === w[k]; });
+            if (hit) { val = c.table[t].value; break; }
+          }
+          fields[c.out] = val;
+        } else fields[c.out] = c.of.reduce(function (p, k) { return p * fields[k]; }, 1);
+      }
+      mission.faults.forEach(function (f) {
+        if (f.patchEffect && f.patchEffect.atStation === i && statusOf(f.id) === 'patched') applyEffect(fields, f.patchEffect);
+      });
+      var entering = clone(fields), here = [];
+      mission.faults.forEach(function (f) {
+        if (f.segment !== i) return;
+        var st = statusOf(f.id);
+        here.push(f.id);
+        if (f.type === 'leak') {
+          if (st === 'open' || st === 'patched') applyEffect(fields, f.effect);
+          if (st === 'open') flow *= 0.55;
+        } else {
+          if (st === 'through' || (st === 'patched' && !original)) applyEffect(fields, f.effect);
+          if (st === 'open') flow *= 0.45;
+        }
+      });
+      segs.push({ index: i, flow: Math.round(flow * 100), entering: entering, leaving: clone(fields), faults: here });
+    }
+    return { segments: segs, fields: fields, answer: fields[mission.compute.out] };
+  }
+  function expected(mission, request) {
+    return run(mission, function () { return 'fixed'; }, request).answer;
+  }
+
+  /* ---------- game state ---------- */
+  function createGame(mission, seed, difficulty) {
+    difficulty = difficulty || 'mid';
+    if (!Object.prototype.hasOwnProperty.call(DIFF, difficulty)) throw new Error('Unknown difficulty: ' + difficulty);
+    var errs = validateMission(mission);
+    if (errs.length) throw new Error('Invalid mission: ' + errs.join('; '));
+    var rand = rng(mission.id + '|' + seed);
+    var st = {
+      v: 1, rules: VERSION, missionId: mission.id, seed: String(seed), seq: 0,
+      difficulty: difficulty, status: 'playing', pressure: DIFF[difficulty].start, coins: 0, stars: 0,
+      shortcut: false, wrong: 0, rerun: null, evaluation: null,
+      faults: {}, keywords: [], applied: {}, log: [], pauseHint: null
+    };
+    mission.faults.forEach(function (f) {
+      st.faults[f.id] = {
+        status: 'open', tools: [], firstUseful: null, evidence: [], clues: [], reviewed: null,
+        order: shuffled(f.repairs.map(function (r) { return r.id; }), rand)
+      };
+    });
+    return st;
+  }
+  function statusFn(state) { return function (id) { return state.faults[id].status; }; }
+  function addKeyword(state, k) { if (k && state.keywords.indexOf(k) < 0) state.keywords.push(k); }
+
+  function checklist(mission, state) {
+    var sim = run(mission, statusFn(state), mission.request);
+    var leaks = mission.faults.filter(function (f) { return f.type === 'leak'; });
+    var lefts = mission.faults.filter(function (f) { return f.type === 'leftover'; });
+    function handled(list) { return list.filter(function (f) { return state.faults[f.id].status !== 'open'; }).length; }
+    var gate = sim.segments[sim.segments.length - 1].flow;
+    return [
+      { id: 'leaks', label: 'Leaks sealed', value: handled(leaks) + ' / ' + leaks.length, pass: handled(leaks) === leaks.length },
+      { id: 'leftovers', label: 'Leftovers handled', value: handled(lefts) + ' / ' + lefts.length, pass: handled(lefts) === lefts.length },
+      { id: 'flow', label: 'Flow at the gate', value: gate + '%, needs ' + mission.gateFlow + '%', pass: gate >= mission.gateFlow },
+      { id: 'rerun', label: 'Rerun', value: state.rerun ? (state.rerun.pass ? 'Passed' : 'Failed') : 'Not run yet', pass: !!(state.rerun && state.rerun.pass) },
+      { id: 'evaluation', label: 'Evaluation', value: state.evaluation ? (state.evaluation.pass ? 'Passed' : 'Failed') : 'Not run yet', pass: !!(state.evaluation && state.evaluation.pass) }
+    ];
+  }
+
+  /* When a rerun or the evaluation fails, every shortcut is exposed and its fault reopens. */
+  function exposeShortcuts(mission, state) {
+    var reopened = [];
+    mission.faults.forEach(function (f) {
+      var fs = state.faults[f.id];
+      if (fs.status === 'patched' || fs.status === 'through') {
+        fs.status = 'open';
+        var text = f.exposed || 'The shortcut did not hold. The cause is still here.';
+        if (fs.clues.indexOf(text) < 0) fs.clues.push(text);
+        reopened.push(f.id);
+      }
+    });
+    return reopened;
+  }
+
+  function validAction(a) {
+    if (!a || typeof a !== 'object' || Array.isArray(a)) return 'Action must be an object.';
+    if (typeof a.actionId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9-]{5,63}$/.test(a.actionId)) return 'actionId must be 6-64 letters, digits or hyphens.';
+    var types = ['tool', 'repair', 'review', 'rerun', 'evaluate', 'deploy', 'continue'];
+    if (types.indexOf(a.type) < 0) return 'Unknown action type.';
+    var allowed = { actionId: 1, type: 1, faultId: 1, toolId: 1, repairId: 1, option: 1 };
+    for (var k in a) if (!allowed[k]) return 'Unknown field: ' + k + '.';
+    if (a.type === 'tool' && (typeof a.faultId !== 'string' || typeof a.toolId !== 'string')) return 'tool needs faultId and toolId.';
+    if (a.type === 'repair' && (typeof a.faultId !== 'string' || typeof a.repairId !== 'string')) return 'repair needs faultId and repairId.';
+    if (a.type === 'review' && (typeof a.faultId !== 'string' || !Number.isInteger(a.option))) return 'review needs faultId and option.';
+    return null;
+  }
+
+  /* Returns { state, result }. Never mutates the state passed in.
+     An invalid action returns the same state object untouched. */
+  function applyAction(mission, state, action) {
+    var bad = validAction(action);
+    if (bad) return { state: state, result: { ok: false, code: 'invalid', message: bad } };
+    if (Object.prototype.hasOwnProperty.call(state.applied, action.actionId)) {
+      var again = clone(state.applied[action.actionId]); again.duplicate = true;
+      return { state: state, result: again };
+    }
+    if (state.seq >= LIMITS.maxActions) return { state: state, result: { ok: false, code: 'budget', message: 'This game has reached its action limit.' } };
+
+    var s = clone(state), r, d = rulesOf(state);
+    function gain(n) { s.coins += Math.round(n * d.coins); }
+    var f = action.faultId ? mission.faults.filter(function (x) { return x.id === action.faultId; })[0] : null;
+    var fs = f ? s.faults[f.id] : null;
+
+    if (s.status === 'deployed') r = { ok: false, code: 'finished', message: 'The pipeline is already deployed.' };
+    else if (s.status === 'paused' && action.type !== 'continue') r = { ok: false, code: 'paused', message: 'Pressure ran out. Read the note and continue.' };
+    else if (action.faultId && !f) r = { ok: false, code: 'invalid', message: 'No such fault.' };
+    else if (action.type === 'tool') {
+      var td = TOOLS.filter(function (t) { return t.id === action.toolId; })[0];
+      if (!td) r = { ok: false, code: 'invalid', message: 'No such tool.' };
+      else if (fs.status === 'fixed') r = { ok: false, code: 'done', message: 'This fault is already fixed at its cause.' };
+      else if (fs.tools.indexOf(td.id) >= 0) r = { ok: true, code: 'repeat', message: 'You already used this tool here. The evidence is listed below.' };
+      else {
+        var ev = f.tools[td.id];
+        fs.tools.push(td.id);
+        fs.evidence.push({ toolId: td.id, tool: td.label, useful: ev.useful, text: ev.text });
+        if (fs.firstUseful === null) { fs.firstUseful = ev.useful; if (ev.useful) gain(COINS.rightToolFirst); }
+        if (ev.useful) addKeyword(s, ev.keyword);
+        else s.pressure -= d.wrongTool;
+        r = { ok: true, code: ev.useful ? 'evidence' : 'no_evidence', useful: ev.useful, message: ev.text };
+      }
+    }
+    else if (action.type === 'repair') {
+      var rep = f.repairs.filter(function (x) { return x.id === action.repairId; })[0];
+      if (!rep) r = { ok: false, code: 'invalid', message: 'No such repair.' };
+      else if (fs.tools.length === 0) r = { ok: false, code: 'tool_first', message: 'Choose a tool and look at the evidence before repairing.' };
+      else if (fs.status === 'fixed') r = { ok: false, code: 'done', message: 'This fault is already fixed at its cause.' };
+      else {
+        s.rerun = null; s.evaluation = null;
+        if (rep.kind === 'fix') { fs.status = 'fixed'; gain(COINS.properRepair); addKeyword(s, rep.keyword); }
+        else if (rep.kind === 'patch') { fs.status = 'patched'; s.shortcut = true; }
+        else if (rep.kind === 'through') { fs.status = 'through'; s.shortcut = true; }
+        else { s.wrong += 1; s.pressure -= d.wrongRepair; if (fs.clues.indexOf(rep.result) < 0) fs.clues.push(rep.result); }
+        r = { ok: true, code: rep.kind === 'wrong' ? 'wrong_repair' : 'repaired', kind: rep.kind === 'wrong' ? 'wrong' : 'applied', message: rep.result };
+      }
+    }
+    else if (action.type === 'review') {
+      if (fs.status !== 'fixed') r = { ok: false, code: 'not_fixed', message: 'Fix the fault at its cause first.' };
+      else if (fs.reviewed) r = { ok: false, code: 'done', message: 'This review is already answered.' };
+      else if (action.option < 0 || action.option >= f.review.options.length) r = { ok: false, code: 'invalid', message: 'No such option.' };
+      else {
+        var right = action.option === f.review.correct;
+        fs.reviewed = { option: action.option, correct: right };
+        if (right) gain(COINS.review);
+        addKeyword(s, f.review.keyword);
+        r = { ok: true, code: 'reviewed', correct: right, message: f.review.answer };
+      }
+    }
+    else if (action.type === 'rerun' || action.type === 'evaluate') {
+      var cases = action.type === 'rerun'
+        ? [{ label: mission.rerunText, request: mission.rerunRequest }]
+        : mission.evalCases;
+      var rows = cases.map(function (c) {
+        var got = run(mission, statusFn(s), c.request).answer, want = expected(mission, c.request);
+        return { label: c.label, got: money(mission, got), expected: money(mission, want), pass: got === want };
+      });
+      var pass = rows.every(function (x) { return x.pass; });
+      var first = action.type === 'rerun' ? !s.rerun : !s.evaluation;
+      var reopened = pass ? [] : exposeShortcuts(mission, s);
+      var open = mission.faults.some(function (x) { return s.faults[x.id].status === 'open'; });
+      if (action.type === 'rerun') { s.rerun = { pass: pass, rows: rows }; addKeyword(s, mission.rerunKeyword); }
+      else { s.evaluation = { pass: pass, rows: rows }; addKeyword(s, mission.evalKeyword); }
+      if (pass && open) { pass = false; if (action.type === 'rerun') s.rerun.pass = false; else s.evaluation.pass = false; }
+      if (pass && first) gain(action.type === 'rerun' ? COINS.rerun : COINS.evaluation);
+      r = { ok: true, code: pass ? 'passed' : 'failed', pass: pass, rows: rows, reopened: reopened,
+        message: pass ? 'Every case came out right.' : (reopened.length ? 'A shortcut did not hold. The fault is open again.' : (rows.every(function (x) { return x.pass; }) ? 'These cases pass, but a fault is still open in the pipe.' : 'Something upstream is still wrong.')) };
+    }
+    else if (action.type === 'deploy') {
+      var missing = checklist(mission, s).filter(function (c) { return !c.pass; });
+      if (missing.length) r = { ok: false, code: 'gate_locked', missing: missing.map(function (c) { return c.label; }), message: 'The gate stays locked. Still open: ' + missing.map(function (c) { return c.label; }).join(', ') + '.' };
+      else {
+        s.status = 'deployed';
+        var clean = mission.faults.every(function (x) { return s.faults[x.id].firstUseful === true; }) && s.wrong === 0;
+        s.stars = 1 + (s.shortcut ? 0 : 1) + (!s.shortcut && clean ? 1 : 0);
+        r = { ok: true, code: 'deployed', stars: s.stars, message: 'The gate is open. The pipeline is clear and deployed.' };
+      }
+    }
+    else if (action.type === 'continue') {
+      if (s.status !== 'paused') r = { ok: false, code: 'not_paused', message: 'Nothing to continue.' };
+      else { s.status = 'playing'; s.pressure = d.resume; s.pauseHint = null; r = { ok: true, code: 'continued', message: 'Pressure is back. Carry on.' }; }
+    }
+
+    if (r.code === 'invalid') return { state: state, result: r };
+
+    if (s.status === 'playing' && s.pressure <= 0) {
+      s.pressure = 0; s.status = 'paused';
+      var nextOpen = mission.faults.filter(function (x) { return s.faults[x.id].status === 'open'; })[0];
+      s.pauseHint = nextOpen ? nextOpen.hint : 'Run the rerun and the evaluation, then open the gate.';
+      r.paused = true;
+    }
+    s.seq += 1;
+    s.applied[action.actionId] = clone(r);
+    s.log.push({ seq: s.seq, action: clone(action), ok: r.ok, code: r.code });
+    return { state: s, result: r };
+  }
+
+  function replay(mission, seed, actions, difficulty) {
+    var st = createGame(mission, seed, difficulty);
+    actions.forEach(function (a) { st = applyAction(mission, st, a).state; });
+    return st;
+  }
+
+  /* ---------- what a player is allowed to see ---------- */
+  function coach(mission, state, sim) {
+    if (state.status === 'deployed') return 'Deployed. Open the post-mortem.';
+    var open = mission.faults.filter(function (f) { return state.faults[f.id].status === 'open'; });
+    if (open.length) {
+      var f = open[0], fs = state.faults[f.id];
+      var where = mission.stations[f.segment] + ' and ' + mission.stations[f.segment + 1];
+      if (!fs.tools.length) return 'The current thins between ' + where + '. Select the ' + (f.type === 'leak' ? 'crack' : 'lump') + ' there, then choose a tool.';
+      if (!fs.evidence.some(function (e) { return e.useful; })) return 'That tool showed nothing useful. Try another one on the same fault.';
+      return 'You have evidence. Choose the repair that removes the cause, not the one that only hides it.';
+    }
+    var unrev = mission.faults.filter(function (f) { return state.faults[f.id].status === 'fixed' && !state.faults[f.id].reviewed; });
+    if (unrev.length) return 'Answer the review question for the fault you fixed.';
+    if (!state.rerun || !state.rerun.pass) return 'The flow is back. Rerun the order with a second count to prove the fix.';
+    if (!state.evaluation || !state.evaluation.pass) return 'Run the evaluation on cases the pipeline has not seen.';
+    return 'Everything passes. Open the deploy gate.';
+  }
+
+  function view(mission, state) {
+    var sim = run(mission, statusFn(state), mission.request), d = rulesOf(state);
+    var want = run(mission, function () { return 'fixed'; }, mission.request);
+    var segments = sim.segments.map(function (sg, i) {
+      function shown(k) { return !mission.fields[k] || !(mission.fields[k].from > i); }
+      var caps = Object.keys(sg.leaving).filter(shown).map(function (k) {
+        return { key: k, text: fmt(mission, k, sg.leaving[k]), bad: d.flags && sg.leaving[k] !== want.segments[i].leaving[k] };
+      });
+      var lost = Object.keys(sg.entering).filter(function (k) { return shown(k) && sg.entering[k] !== sg.leaving[k]; }).map(function (k) {
+        return { key: k, before: fmt(mission, k, sg.entering[k]), after: fmt(mission, k, sg.leaving[k]) };
+      });
+      return { index: i, from: mission.stations[i], to: mission.stations[i + 1], flow: sg.flow, capsules: caps, changed: lost, faults: sg.faults };
+    });
+    var faults = mission.faults.map(function (f) {
+      var fs = state.faults[f.id];
+      return {
+        id: f.id, type: f.type, segment: f.segment, name: f.name, label: f.label, status: fs.status,
+        tools: TOOLS.map(function (t) { return { id: t.id, label: t.label, about: t.about, used: fs.tools.indexOf(t.id) >= 0 }; }),
+        evidence: fs.evidence, clues: fs.clues,
+        repairs: fs.tools.length && fs.status !== 'fixed' ? fs.order.map(function (id) {
+          var rp = f.repairs.filter(function (x) { return x.id === id; })[0];
+          return { id: rp.id, label: rp.label };
+        }) : [],
+        review: fs.status === 'fixed' ? { question: f.review.question, options: f.review.options, answered: fs.reviewed, answer: fs.reviewed ? f.review.answer : null } : null
+      };
+    });
+    return {
+      rules: VERSION, missionId: mission.id, seed: state.seed, seq: state.seq, status: state.status,
+      pressure: state.pressure, coins: state.coins, stars: state.stars, pauseHint: state.pauseHint,
+      answer: { text: mission.answerTexts && mission.answerTexts[sim.answer]
+        ? mission.answerTexts[sim.answer].replace('{topic}', (mission.names && mission.names[sim.fields.topic]) || sim.fields.topic)
+        : money(mission, sim.answer), bad: d.flags ? sim.answer !== want.answer : null },
+      segments: segments, faults: faults, checklist: checklist(mission, state),
+      rerun: state.rerun, evaluation: state.evaluation,
+      keywords: (mission.keywords || []).map(function (k) { return { id: k.id, label: k.label, section: k.section, about: k.about, collected: state.keywords.indexOf(k.id) >= 0 }; }),
+      difficulty: { id: state.difficulty || 'mid', label: d.label, hints: d.hints },
+      coach: d.hints || mission.guided ? coach(mission, state, sim) : null
+    };
+  }
+
+  return { VERSION: VERSION, TOOLS: TOOLS, LIMITS: LIMITS, DIFFICULTIES: DIFF, validateMission: validateMission, createGame: createGame,
+    applyAction: applyAction, replay: replay, view: view, run: run, expected: expected, checklist: checklist };
+});
+</script>
+<script>
+/* Level data. Levels come from the Sprint 2 learning material: the stations are steps of the
+   roadmap, the faults are its keywords going wrong. No app scenarios.
+   Add a level by adding an object here; the engine validates it at startup. */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.PipelineMissions = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  var ANSWERS = {
+    answerLabels: { complete: 'complete answer', half: 'half an answer', outdated: 'outdated answer', canned: 'saved answer, wrong topic' },
+    answerTexts: {
+      complete: 'A complete answer about {topic}, taken from the current notes.',
+      half: 'Half an answer about {topic}. The sentence stops in the middle.',
+      outdated: 'An answer about {topic} taken from an old draft that the current notes contradict.',
+      canned: 'The saved answer about another topic, whatever was asked.'
+    }
+  };
+  function fields() {
+    return { topic: { label: 'topic' }, source: { label: 'source', from: 1 }, chunk: { label: 'chunk', from: 2 }, answer: { label: 'answer' } };
+  }
+
+  var practice = Object.assign({
+    id: 'practice-pipe',
+    title: 'Practice pipe',
+    scenario: 'How the game works',
+    tag: 'PRACTICE', wallTags: ['follow the flow', 'pick a tool', 'fix the cause'],
+    guided: true,
+    stations: ['Question', 'Load', 'Chunk', 'Generate', 'Deploy gate'],
+    layout: { points: [[-8, 0, 8], [-8, 0, 0], [-8, 0, -6], [0, 0, -6], [9, 0, -6], [9, 6, -6], [9, 6, 3]], stationAt: [0, 1, 3, 4, 6], lifts: [] },
+    requestText: 'What is a token?',
+    ticket: 'Someone asks the pipeline "What is a token?". The notes hold a full answer, but only half of it comes out.',
+    request: { topic: 'token', source: 'notes', chunk: 'whole', original: true },
+    names: { token: 'tokens', prompt: 'prompts', chain: 'chains', model: 'chat models' },
+    rerunText: 'Ask about prompts',
+    rerunRequest: { topic: 'prompt', source: 'notes', chunk: 'whole' },
+    rerunKeyword: null, evalKeyword: null,
+    evalCases: [
+      { label: 'Ask about chains', request: { topic: 'chain', source: 'notes', chunk: 'whole' } },
+      { label: 'Ask about chat models', request: { topic: 'model', source: 'notes', chunk: 'whole' } }
+    ],
+    fields: fields(),
+    compute: { atStation: 3, out: 'answer', fallback: 'complete', table: [{ when: { source: 'draft' }, value: 'outdated' }, { when: { chunk: 'cut' }, value: 'half' }] },
+    gateFlow: 80,
+    card: {
+      about: 'A short practice pipe with nothing at stake. It shows every action once.',
+      mission: 'Get a complete answer out of the pipe, then open the gate.',
+      fix: 'One leftover and one leak, both harmless.',
+      team: 'Practice is solo. In team play each engineer takes a station.',
+      solo: 'Follow the note above the panels. It tells you the next useful action.',
+      topics: 'How to play: follow the flow, pick a tool, repair the cause, prove it, deploy.'
+    },
+    keywords: [],
+    faults: [
+      {
+        id: 'p-left', type: 'leftover', segment: 1, name: 'Leftover in the pipe', label: 'old draft note',
+        hint: 'Select the lump after the Load station and inspect the capsule inside it.',
+        effect: { field: 'source', op: 'set', value: 'draft' },
+        exposed: 'The old draft slipped through on the next question. It has to come out of the pipe.',
+        tools: {
+          trace: { useful: true, text: 'A lump is slowing the current. Behind it sits a note that is not part of today\'s notes.' },
+          compare: { useful: false, text: 'Everything that was loaded is still here. Nothing was lost, so this is not a leak.' },
+          logs: { useful: true, text: 'load: read 2 files about tokens. One is marked "draft".' },
+          inspect: { useful: true, text: 'Capsule "source: draft". An early draft that the finished notes replaced.' },
+          source: { useful: true, text: 'The finished notes are the source. The draft is not in them any more.' }
+        },
+        repairs: [
+          { id: 'remove', kind: 'fix', label: 'Remove the draft from the pipe', result: 'The draft is gone. The current runs freely here.' },
+          { id: 'hide', kind: 'patch', label: 'Ignore it for this one question', result: 'This question now ignores the draft. The lump is still in the pipe.' },
+          { id: 'through', kind: 'through', label: 'Let it through', result: 'The draft travels on to the next station.' },
+          { id: 'back', kind: 'wrong', label: 'Send it back upstream', result: 'It came straight back. Sending it upstream does not delete it.' }
+        ],
+        review: {
+          question: 'Why did the draft have to come out?',
+          options: ['It is not part of the current notes, so it could end up in an answer', 'It made the pipe look untidy', 'Drafts are always shorter'],
+          correct: 0,
+          answer: 'A leftover is data that should not be there. If it reaches the answer, the pipeline says something its current sources do not support.',
+          keyword: null
+        }
+      },
+      {
+        id: 'p-leak', type: 'leak', segment: 2, name: 'Crack in the pipe wall', label: 'the chunk is cut in half',
+        hint: 'Select the crack after the Chunk station and trace the flow through it.',
+        effect: { field: 'chunk', op: 'set', value: 'cut' },
+        patchEffect: { atStation: 3, field: 'answer', op: 'canned', when: 'topic', is: 'token', value: 'complete', otherwise: 'canned' },
+        exposed: 'The saved answer was about tokens. Asked about prompts, the pipe gave the token answer again. The crack is still open.',
+        tools: {
+          trace: { useful: true, text: '"chunk: whole" enters this stretch. "chunk: cut" leaves it. Half the sentence escapes through the crack.' },
+          compare: { useful: true, text: 'The loaded note has the full sentence. The chunk that moves on stops in the middle of it.' },
+          logs: { useful: true, text: 'chunk: cut every 50 characters, wherever that lands.' },
+          inspect: { useful: true, text: 'Capsule "chunk: cut". It ends mid-sentence.' },
+          source: { useful: false, text: 'The note itself is complete. The damage happens after loading, so the source cannot explain it.' }
+        },
+        repairs: [
+          { id: 'whole', kind: 'fix', label: 'Cut at the end of a sentence, not mid-way', result: 'The crack is sealed. Whole sentences move on.' },
+          { id: 'canned', kind: 'patch', label: 'Save a full answer for this question and return it at Generate', result: 'This question now gets a full answer. The crack is still there.' },
+          { id: 'more', kind: 'wrong', label: 'Load the note a second time', result: 'Loading it twice gives two cut copies. The cut happens later.' }
+        ],
+        review: {
+          question: 'What is the difference between a patch and a fix?',
+          options: ['A patch is faster, so it is better', 'A patch hides the symptom for one case; a fix removes the cause for every case', 'There is no difference'],
+          correct: 1,
+          answer: 'Saving one answer made one question look right. Cutting at sentence ends makes every question right. The rerun is how you tell them apart.',
+          keyword: null
+        }
+      }
+    ]
+  }, ANSWERS);
+
+  var rag = Object.assign({
+    id: 'rag-restore-source',
+    title: 'Restore the source',
+    number: 'Level 2',
+    scenario: 'Level 2 \u00b7 Retrieval-Augmented Generation',
+    tag: 'RAG', wallTags: ['chunk it', 'top-k', 'BM25', 'ground it'],
+    stations: ['Question', 'Load', 'Chunk', 'Embed', 'Store', 'Retrieve', 'Augment', 'Generate', 'Deploy gate'],
+    /* Three floors: a ladder from Embed up to Store, a lift from Augment up to Generate. */
+    layout: { points: [[-14, 0, 12], [-14, 0, 0], [-14, 0, -8], [0, 0, -8], [10, 0, -8], [10, 7, -8], [10, 7, 2], [0, 7, 2], [-10, 7, 2], [-10, 14, 2], [-10, 14, -3], [6, 14, -3]], stationAt: [0, 1, 3, 4, 5, 7, 8, 9, 11], lifts: [8] },
+    requestText: 'What does chunk overlap do?',
+    ticket: 'A RAG pipeline answers questions from the Sprint 2 notes. Asked "What does chunk overlap do?", it returns half a sentence. The notes themselves are complete.',
+    request: { topic: 'overlap', source: 'notes', chunk: 'whole', original: true },
+    names: { overlap: 'chunk overlap', topk: 'top-k retrieval', embeddings: 'embeddings', bm25: 'BM25', hybrid: 'hybrid search' },
+    rerunText: 'Ask about top-k retrieval',
+    rerunRequest: { topic: 'topk', source: 'notes', chunk: 'whole' },
+    rerunKeyword: 'regression-testing', evalKeyword: 'unseen-test-data',
+    evalCases: [
+      { label: 'Ask about embeddings', request: { topic: 'embeddings', source: 'notes', chunk: 'whole' } },
+      { label: 'Ask about BM25', request: { topic: 'bm25', source: 'notes', chunk: 'whole' } },
+      { label: 'Ask about hybrid search', request: { topic: 'hybrid', source: 'notes', chunk: 'whole' } }
+    ],
+    fields: fields(),
+    compute: { atStation: 7, out: 'answer', fallback: 'complete', table: [{ when: { source: 'draft' }, value: 'outdated' }, { when: { chunk: 'cut' }, value: 'half' }] },
+    gateFlow: 80,
+    card: {
+      about: 'A RAG pipeline built from the Sprint 2 roadmap: load, chunk, embed, store, retrieve, augment, generate. Its knowledge base is the Sprint 2 notes.',
+      mission: 'Make the pipeline give a complete, grounded answer, then prove it on questions it has not seen.',
+      fix: 'One leak and one leftover. Chunks are cut in the middle of sentences, and an old draft is stuck in the vector store.',
+      team: 'Lead follows the flow from the question. Data works the Chunk and Store stations. Backend works Retrieve and Generate. Frontend checks what comes out and runs the rerun.',
+      solo: 'Work downstream from the question: the leak at Chunk first, then the leftover in the store. You run the rerun and the evaluation yourself in this version.',
+      topics: 'Fixed-size and recursive chunking, chunk size and overlap, vector storage, metadata, knowledge base, data cleaning, grounding.'
+    },
+    keywords: [
+      { id: 'fixed-size-chunking', label: 'Fixed-size Chunking', section: '2.3 Chunking', about: 'Cutting text every N characters. Example: every 200 characters, wherever that lands. Simple, but it cuts sentences in half.' },
+      { id: 'chunk-size', label: 'Chunk Size', section: '2.3 Chunking', about: 'How much text one chunk holds. Too small and a thought is split across chunks; too large and the chunk covers several topics at once.' },
+      { id: 'chunk-overlap', label: 'Chunk Overlap', section: '2.3 Chunking', about: 'Repeating the end of one chunk at the start of the next. With overlap 0, a sentence on a boundary exists whole in no chunk at all.' },
+      { id: 'recursive-chunking', label: 'Recursive Chunking', section: '2.3 Chunking', about: 'Splitting on the largest natural boundary first: paragraphs, then sentences, then words. It keeps sentences whole where fixed-size cutting does not.' },
+      { id: 'vector-storage', label: 'Vector Storage', section: '2.5 Vector Databases', about: 'Where the embedded chunks live. Everything stored can be retrieved, including things that should have been deleted.' },
+      { id: 'metadata-storage', label: 'Metadata Storage', section: '2.5 Vector Databases', about: 'Labels kept next to each vector, such as source, version and date. Without them you cannot tell a current note from an old draft.' },
+      { id: 'knowledge-base', label: 'Knowledge Base', section: '2.1 RAG Fundamentals', about: 'The set of documents the pipeline is allowed to answer from. If a document is no longer in it, the pipeline should not use it.' },
+      { id: 'data-cleaning', label: 'Data Cleaning', section: '2.2 Data Ingestion', about: 'Removing drafts, duplicates and broken records. Cleaning the store is a fix; telling the model to ignore them is a patch.' },
+      { id: 'grounding', label: 'Grounding', section: '2.1 RAG Fundamentals', about: 'An answer rests on the current sources. A fluent answer built on a retired draft is not grounded.' },
+      { id: 'regression-testing', label: 'Regression Testing', section: '4.7 Continuous Improvement', about: 'Asking a different question after a change, to check the fix holds. A saved answer for one question fails here.' },
+      { id: 'unseen-test-data', label: 'Unseen Test Data', section: '4.1 Evaluation Dataset', about: 'Questions the pipeline was not tuned on. They show whether you fixed the pipeline or only the one case you were looking at.' }
+    ],
+    faults: [
+      {
+        id: 'cut-chunk', type: 'leak', segment: 2, name: 'Crack in the pipe wall', label: 'chunks are cut mid-sentence',
+        hint: 'Right after the Chunk station the chunk changes. Trace the flow or inspect a capsule, then read the logs for the settings.',
+        effect: { field: 'chunk', op: 'set', value: 'cut' },
+        patchEffect: { atStation: 7, field: 'answer', op: 'canned', when: 'topic', is: 'overlap', value: 'complete', otherwise: 'canned' },
+        exposed: 'The saved answer was about chunk overlap. Asked about top-k, the pipeline gave the overlap answer again. The chunks are still cut.',
+        tools: {
+          trace: { useful: true, text: '"chunk: whole" enters this stretch. "chunk: cut" leaves it. The second half of the sentence escapes through the crack.', keyword: 'fixed-size-chunking' },
+          compare: { useful: true, text: 'The loaded note has the full sentence. The chunk that moves on ends at "so a sentence is not".', keyword: 'chunk-size' },
+          logs: { useful: true, text: 'splitter: size 200 characters, overlap 0. 14 sentences cut mid-way.', keyword: 'chunk-overlap' },
+          inspect: { useful: true, text: 'Chunk 7 ends: "Overlap repeats the last lines of a chunk so a sentence is not". Chunk 8 starts: "cut in half."', keyword: 'chunk-overlap' },
+          source: { useful: false, text: 'The note in the knowledge base is complete and correct. The damage happens after loading, so the source cannot explain it.' }
+        },
+        repairs: [
+          { id: 'boundary', kind: 'fix', label: 'Split on sentence boundaries and add overlap', result: 'The crack is sealed. Every sentence now exists whole in at least one chunk.', keyword: 'recursive-chunking' },
+          { id: 'canned', kind: 'patch', label: 'Save a complete answer for this question and return it at Generate', result: 'This question now gets a complete answer. Nothing was changed at the crack.' },
+          { id: 'topk', kind: 'wrong', label: 'Retrieve more chunks (raise top-k)', result: 'More chunks arrive, but each one is still cut. The missing half is whole in no single chunk.' },
+          { id: 'embed', kind: 'wrong', label: 'Use a bigger embedding model', result: 'The embedding is fine. It faithfully represents half a sentence.' }
+        ],
+        review: {
+          question: 'Why does overlap fix a sentence that sits on a chunk boundary?',
+          options: [
+            'It makes the chunks smaller, so they embed faster',
+            'The end of one chunk is repeated at the start of the next, so the whole sentence exists in one chunk',
+            'It tells the model to finish sentences by itself'
+          ],
+          correct: 1,
+          answer: 'Retrieval can only return what a chunk contains. With overlap, the boundary sentence is whole in the next chunk, so it can be retrieved and used.',
+          keyword: 'chunk-overlap'
+        }
+      },
+      {
+        id: 'old-draft', type: 'leftover', segment: 4, name: 'Leftover in the pipe', label: 'old draft note',
+        hint: 'Between Store and Retrieve something is stuck. Inspect the capsule or check the source: is that note still part of the knowledge base?',
+        effect: { field: 'source', op: 'set', value: 'draft' },
+        exposed: 'The draft reached the answer on another question. It has to come out of the vector store.',
+        tools: {
+          trace: { useful: true, text: 'A lump between Store and Retrieve. Two notes on the same topic are queued: the current one and an old draft.', keyword: null },
+          compare: { useful: false, text: 'Nothing is missing here. What went in came out, plus something extra. This is not a leak, so comparing input with output does not explain it.' },
+          logs: { useful: true, text: 'store: 2 vectors match "chunk overlap". One has no version label.', keyword: 'vector-storage' },
+          inspect: { useful: true, text: 'Capsule "source: draft". Text: "Overlap is optional and has no effect." No date, no version.', keyword: 'metadata-storage' },
+          source: { useful: true, text: 'The current Sprint 2 notes say overlap keeps sentences whole. The draft is no longer part of the knowledge base.', keyword: 'knowledge-base' }
+        },
+        repairs: [
+          { id: 'delete', kind: 'fix', label: 'Delete the draft from the vector store', result: 'The draft is out of the store. Only the current notes reach Retrieve.', keyword: 'data-cleaning' },
+          { id: 'ignore', kind: 'patch', label: 'Tell Generate to ignore the draft for this question', result: 'This question now ignores the draft. It is still in the store.' },
+          { id: 'through', kind: 'through', label: 'Let it through', result: 'The draft travels on. Watch what Generate does with it.' },
+          { id: 'back', kind: 'wrong', label: 'Send it back to Load', result: 'It came back. The draft file is still in the folder that Load reads, so it is stored again.' }
+        ],
+        review: {
+          question: 'What do you call an answer that rests on the current sources?',
+          options: ['Grounded', 'Fine-tuned', 'Reranked'],
+          correct: 0,
+          answer: 'Grounded. The pipeline may only say what its current knowledge base supports. A retired draft in the store is still retrievable, so the fix is to clean the store.',
+          keyword: 'grounding'
+        }
+      }
+    ]
+  }, ANSWERS);
+
+  var list = [practice, rag];
+  return {
+    list: list,
+    byId: function (id) { for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i]; return null; },
+    locked: [
+      { title: 'Introduction to LangChain and chains', scenario: 'Level 1', note: 'Prompts, chains, output parsers, memory. Not built yet.' },
+      { title: 'Integrating RAG with LangChain', scenario: 'Level 3', note: 'Query rewriting, routing, reranking, citations. Not built yet.' },
+      { title: 'Evaluating RAG pipelines', scenario: 'Level 4', note: 'Golden datasets, precision and recall, faithfulness. Not built yet.' },
+      { title: 'Function calling and beyond', scenario: 'Level 5', note: 'Tool schemas, arguments, MCP, agents, guardrails. Not built yet.' }
+    ]
+  };
+});
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/* Walkable network inside the pipes. Pure maths, no drawing: the same code is used by the
+   3D world and by the tests that walk every connection.
+   A layout is a polyline of points [x, y, z] (y is up). Flat edges are walkways, vertical
+   edges are ladders or lifts. stationAt[i] is the point index of station i. */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.PipelineNav = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  var LAT = 0.62, PAD_STATION = 1.7, PAD_JOINT = 1.25, REACH = 1.35, FLOOR_EPS = 0.35;
+
+  function build(layout) {
+    var pts = layout.points.map(function (p) { return { x: p[0], y: p[1], z: p[2] }; });
+    var st = layout.stationAt, edges = [], pads = [];
+    function segOf(i) { var s = 0; for (var k = 0; k < st.length; k++) if (st[k] <= i) s = k; return Math.min(s, st.length - 2); }
+    for (var i = 0; i < pts.length - 1; i++) {
+      var a = pts[i], b = pts[i + 1], vertical = a.x === b.x && a.z === b.z;
+      if (!vertical && a.y !== b.y) throw new Error('Layout edge ' + i + ' must be flat or vertical.');
+      edges.push({ i: i, a: a, b: b, seg: segOf(i),
+        kind: vertical ? ((layout.lifts || []).indexOf(i) >= 0 ? 'lift' : 'ladder') : 'walk',
+        lo: a.y <= b.y ? a : b, hi: a.y <= b.y ? b : a });
+    }
+    pts.forEach(function (p, i) { pads.push({ p: p, r: st.indexOf(i) >= 0 ? PAD_STATION : PAD_JOINT }); });
+    return { pts: pts, edges: edges, pads: pads, stations: st.map(function (pi, s) { return { index: s, p: pts[pi], point: pi }; }) };
+  }
+
+  /* Collision: the player may only stand on a walkway or a pad of the floor they are on. */
+  function move(nav, pos, dx, dz) {
+    var wx = pos.x + dx, wz = pos.z + dz, best = null, bestD = Infinity;
+    function offer(x, z, y, edge) {
+      var d = (x - wx) * (x - wx) + (z - wz) * (z - wz);
+      if (d < bestD) { bestD = d; best = { x: x, y: y, z: z, edge: edge }; }
+    }
+    nav.edges.forEach(function (e) {
+      if (e.kind !== 'walk' || Math.abs(e.a.y - pos.y) > FLOOR_EPS) return;
+      var ex = e.b.x - e.a.x, ez = e.b.z - e.a.z, len2 = ex * ex + ez * ez;
+      var t = Math.max(0, Math.min(1, ((wx - e.a.x) * ex + (wz - e.a.z) * ez) / len2));
+      var qx = e.a.x + ex * t, qz = e.a.z + ez * t, ox = wx - qx, oz = wz - qz, o = Math.sqrt(ox * ox + oz * oz);
+      if (o > LAT) { ox *= LAT / o; oz *= LAT / o; }
+      offer(qx + ox, qz + oz, e.a.y, e);
+    });
+    nav.pads.forEach(function (pd) {
+      if (Math.abs(pd.p.y - pos.y) > FLOOR_EPS) return;
+      var ox = wx - pd.p.x, oz = wz - pd.p.z, o = Math.sqrt(ox * ox + oz * oz);
+      if (o > pd.r) { ox *= pd.r / o; oz *= pd.r / o; }
+      offer(pd.p.x + ox, pd.p.z + oz, pd.p.y, null);
+    });
+    return best || { x: pos.x, y: pos.y, z: pos.z, edge: null };
+  }
+
+  /* The ladder or lift within reach, and which end the player is at. */
+  function nearVertical(nav, pos) {
+    for (var k = 0; k < nav.edges.length; k++) {
+      var e = nav.edges[k];
+      if (e.kind === 'walk') continue;
+      var d = Math.sqrt((pos.x - e.a.x) * (pos.x - e.a.x) + (pos.z - e.a.z) * (pos.z - e.a.z));
+      if (d > REACH) continue;
+      if (Math.abs(pos.y - e.lo.y) <= FLOOR_EPS) return { edge: e, end: 'bottom' };
+      if (Math.abs(pos.y - e.hi.y) <= FLOOR_EPS) return { edge: e, end: 'top' };
+    }
+    return null;
+  }
+
+  function nearestWalk(nav, pos) {
+    var best = null, bestD = Infinity;
+    nav.edges.forEach(function (e) {
+      if (e.kind !== 'walk' || Math.abs(e.a.y - pos.y) > FLOOR_EPS) return;
+      var ex = e.b.x - e.a.x, ez = e.b.z - e.a.z, len2 = ex * ex + ez * ez;
+      var t = Math.max(0, Math.min(1, ((pos.x - e.a.x) * ex + (pos.z - e.a.z) * ez) / len2));
+      var d = Math.pow(pos.x - e.a.x - ex * t, 2) + Math.pow(pos.z - e.a.z - ez * t, 2);
+      if (d < bestD) { bestD = d; best = { edge: e, t: t, d: Math.sqrt(d) }; }
+    });
+    return best;
+  }
+
+  /* Where a fault of pipeline segment `seg` physically sits: the middle of that segment's longest walkway. */
+  function faultSpot(nav, seg) {
+    var pick = null, len = -1;
+    nav.edges.forEach(function (e) {
+      if (e.kind !== 'walk' || e.seg !== seg) return;
+      var l = Math.abs(e.b.x - e.a.x) + Math.abs(e.b.z - e.a.z);
+      if (l > len) { len = l; pick = e; }
+    });
+    if (!pick) return null;
+    var dx = pick.b.x - pick.a.x, dz = pick.b.z - pick.a.z, l2 = Math.sqrt(dx * dx + dz * dz);
+    return { x: (pick.a.x + pick.b.x) / 2, y: pick.a.y, z: (pick.a.z + pick.b.z) / 2, dx: dx / l2, dz: dz / l2, edge: pick };
+  }
+
+  return { build: build, move: move, nearVertical: nearVertical, nearestWalk: nearestWalk, faultSpot: faultSpot,
+    LAT: LAT, PAD_STATION: PAD_STATION, PAD_JOINT: PAD_JOINT };
+});
+</script>
+<script>
+/* The 3D pipe world. Real geometry built from the level's layout: glass pipes with blue and
+   gold rings, curved elbows, hub junctions, walkways inside the pipes, ladders, a lift,
+   moving water, leaks, leftovers, valves and the deploy gate.
+   It draws what the rules engine reports and never decides anything about the game. */
+(function (root) {
+  'use strict';
+  var THREE = root.THREE, Nav = root.PipelineNav;
+  var R = 1.7, RV = 1.25, RB = 2.3, HUB = 2.5, GROUND = -3.2, SPEED = 4.4, CLIMB = 2.6;
+  var COL = { glass: 0xcdefff, blue: 0x1d5a86, gold: 0xe0a93c, grate: 0x2b3140, water: 0x18d9d0, sun: 0xffd23f, suit: 0xff7a1a,
+    stone: 0x3b3654, wall: 0x2b2447, bad: 0xff3b5c, good: 0x8cff3c, lump: 0x8a5a2b, ink: 0x0b0618 };
+
+  function V(p) { return new THREE.Vector3(p.x, p.y, p.z); }
+  function canvasTex(w, h, draw) {
+    var c = document.createElement('canvas'); c.width = w; c.height = h;
+    draw(c.getContext('2d'), w, h);
+    var t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4;
+    return t;
+  }
+
+  function create(host, mission, cb, joyEl) {
+    var nav = Nav.build(mission.layout), disposed = false, raf = 0, clock = new THREE.Clock();
+    var renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(root.devicePixelRatio || 1, 2));
+    renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+    host.appendChild(renderer.domElement);
+    renderer.domElement.setAttribute('aria-label', 'The 3D pipe world');
+    renderer.domElement.style.touchAction = 'none';
+
+    var scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0c0719);
+    scene.fog = new THREE.Fog(0x0c0719, 34, 105);
+    var camera = new THREE.PerspectiveCamera(55, 1, 0.1, 220);
+
+    var M = {
+      glass: new THREE.MeshPhysicalMaterial({ color: COL.glass, transparent: true, opacity: 0.13, roughness: 0.04, metalness: 0, clearcoat: 1, side: THREE.DoubleSide, depthWrite: false }),
+      blue: new THREE.MeshStandardMaterial({ color: COL.blue, metalness: 0.75, roughness: 0.35 }),
+      gold: new THREE.MeshStandardMaterial({ color: COL.gold, metalness: 0.9, roughness: 0.28 }),
+      stone: new THREE.MeshStandardMaterial({ color: COL.stone, roughness: 0.95 }),
+      yellow: new THREE.MeshStandardMaterial({ color: COL.sun, metalness: 0.4, roughness: 0.45 }),
+      suit: new THREE.MeshStandardMaterial({ color: COL.suit, roughness: 0.7 }),
+      dark: new THREE.MeshStandardMaterial({ color: 0x20263a, roughness: 0.8 }),
+      red: new THREE.MeshStandardMaterial({ color: COL.bad, emissive: COL.bad, emissiveIntensity: 0.5, metalness: 0.3, roughness: 0.4 }),
+      lump: new THREE.MeshStandardMaterial({ color: COL.lump, roughness: 1, flatShading: true })
+    };
+    var grateTex = canvasTex(128, 256, function (c, w, h) {
+      c.fillStyle = '#262c3a'; c.fillRect(0, 0, w, h);
+      c.fillStyle = '#12161f'; for (var y = 4; y < h; y += 12) for (var x = 4; x < w; x += 12) c.fillRect(x, y, 6, 6);
+      c.strokeStyle = '#ffd23f'; c.lineWidth = 12; c.lineJoin = 'miter';
+      [120, 160].forEach(function (y) { c.beginPath(); c.moveTo(34, y); c.lineTo(64, y + 30); c.lineTo(94, y); c.stroke(); });
+      c.fillStyle = '#e0a93c'; c.fillRect(0, 0, 6, h); c.fillRect(w - 6, 0, 6, h);
+    });
+    grateTex.wrapS = grateTex.wrapT = THREE.RepeatWrapping;
+    var waterImg = canvasTex(128, 128, function (c, w, h) {
+      c.fillStyle = '#0fb6c4'; c.fillRect(0, 0, w, h);
+      for (var i = 0; i < 46; i++) { c.strokeStyle = 'rgba(210,255,255,' + (0.25 + Math.random() * 0.5) + ')'; c.lineWidth = 2 + Math.random() * 3;
+        var x = Math.random() * w, y = Math.random() * h; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + 10, y + 14, x - 4, y + 30); c.stroke(); }
+    });
+
+    var dropTex = canvasTex(32, 32, function (c) { c.fillStyle = '#ffffff'; c.beginPath(); c.arc(16, 16, 13, 0, Math.PI * 2); c.fill(); });
+    var world = new THREE.Group(); scene.add(world);
+    var segWater = [], spin = [], pulses = [], signs = [], occluders = [], ray = new THREE.Raycaster(), anim = { t: 0, scale: 1 };
+
+    function tube(a, b, r, mat) {
+      var d = b.clone().sub(a), len = d.length();
+      var m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 28, 1, true), mat);
+      m.position.copy(a).addScaledVector(d, 0.5);
+      m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+      world.add(m); return m;
+    }
+    function ring(at, dir, r) {
+      var g = new THREE.Group();
+      var a = new THREE.Mesh(new THREE.TorusGeometry(r + 0.04, 0.2, 10, 40), M.blue); a.castShadow = true; g.add(a);
+      var b1 = new THREE.Mesh(new THREE.TorusGeometry(r + 0.06, 0.07, 8, 40), M.gold); b1.position.z = 0.2; g.add(b1);
+      var b2 = b1.clone(); b2.position.z = -0.2; g.add(b2);
+      for (var k = 0; k < 8; k++) {
+        var bolt = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), M.gold), an = k / 8 * Math.PI * 2;
+        bolt.position.set(Math.cos(an) * (r + 0.24), Math.sin(an) * (r + 0.24), 0); g.add(bolt);
+      }
+      g.position.copy(at); g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir.clone().normalize());
+      world.add(g); return g;
+    }
+    function pillar(p, w) {
+      var h = p.y - GROUND - 0.6; if (h < 0.4) return;
+      var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, w), M.stone.clone());
+      m.position.set(p.x, GROUND + h / 2, p.z); m.castShadow = true; m.receiveShadow = true; world.add(m); occluders.push(m);
+      var cap = new THREE.Mesh(new THREE.BoxGeometry(w + 0.5, 0.35, w + 0.5), M.stone.clone()); cap.position.set(p.x, p.y - 0.75, p.z); world.add(cap); occluders.push(cap);
+    }
+    function flat(a, b, width, y, mat) {
+      var d = b.clone().sub(a), len = d.length();
+      var m = new THREE.Mesh(new THREE.BoxGeometry(width, 0.08, len), mat);
+      m.position.copy(a).addScaledVector(d, 0.5); m.position.y = y; m.lookAt(b.x, y, b.z);
+      world.add(m); return m;
+    }
+    function sign(text, w, h) {
+      var t = canvasTex(256, 96, function (c, cw, ch) {
+        c.fillStyle = '#c9952f'; c.fillRect(0, 0, cw, ch); c.fillStyle = '#f0c45a'; c.fillRect(6, 6, cw - 12, ch - 12);
+        c.fillStyle = '#1a1206'; c.font = '700 44px Bangers, Impact, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.fillText(text.toUpperCase(), cw / 2, ch / 2 + 3, cw - 24);
+      });
+      var s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: true })); s.scale.set(w, h, 1); return s;
+    }
+    function capsule(text, bad) {
+      var t = canvasTex(256, 64, function (c, cw, ch) {
+        c.fillStyle = '#0b0618'; roundRect(c, 0, 0, cw, ch, 30); c.fill();
+        c.fillStyle = bad ? '#ffd9e0' : '#ffffff'; roundRect(c, 5, 5, cw - 10, ch - 10, 26); c.fill();
+        c.fillStyle = bad ? '#5a0618' : '#150a2b'; c.font = '700 30px Rubik, Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.fillText(text + (bad ? ' \u2715' : ''), cw / 2, ch / 2 + 2, cw - 30);
+      });
+      var s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true })); s.scale.set(2.1, 0.52, 1); return s;
+    }
+    function roundRect(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+
+    /* ---------- the room: ground, two walls, graffiti ---------- */
+    var box = new THREE.Box3(); nav.pts.forEach(function (p) { box.expandByPoint(V(p)); });
+    var centre = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
+    var ground = new THREE.Mesh(new THREE.PlaneGeometry(160, 160), new THREE.MeshStandardMaterial({ color: 0x2a2548, roughness: 0.85, metalness: 0.1 }));
+    ground.rotation.x = -Math.PI / 2; ground.position.set(centre.x, GROUND, centre.z); ground.receiveShadow = true; world.add(ground);
+    function wallTex(lines) {
+      return canvasTex(1024, 512, function (c, w, h) {
+        c.fillStyle = '#3a3166'; c.fillRect(0, 0, w, h);
+        c.strokeStyle = '#2a2350'; c.lineWidth = 4;
+        for (var y = 0; y < h; y += 48) { c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke(); for (var x = (y / 48 % 2) * 64; x < w; x += 128) { c.beginPath(); c.moveTo(x, y); c.lineTo(x, y + 48); c.stroke(); } }
+        lines.forEach(function (l) {
+          c.save(); c.translate(l.x, l.y); c.rotate(l.rot || 0);
+          c.font = l.font; c.textAlign = 'left'; c.lineJoin = 'round';
+          if (l.stroke) { c.strokeStyle = l.stroke; c.lineWidth = l.lw || 10; c.strokeText(l.text, 0, 0); }
+          c.fillStyle = l.fill; c.fillText(l.text, 0, 0);
+          if (l.drip) { c.fillRect(30, 6, 9, 46); c.fillRect(150, 6, 7, 70); c.fillRect(260, 6, 8, 34); }
+          c.restore();
+        });
+        c.save(); c.translate(60, h - 70);
+        for (var k = 0; k < 9; k++) { c.fillStyle = k % 2 ? '#0b0618' : '#ffd23f'; c.beginPath(); c.moveTo(k * 44, 0); c.lineTo(k * 44 + 44, 0); c.lineTo(k * 44 + 26, 34); c.lineTo(k * 44 - 18, 34); c.fill(); }
+        c.restore();
+      });
+    }
+    var tagA = mission.tag || 'PIPE', tags = mission.wallTags || [];
+    function wallA() { return wallTex([
+      { text: tagA, x: 70, y: 210, font: '190px "Rubik Wet Paint", Impact, sans-serif', fill: '#ff3fa4', stroke: '#b6ff3c', lw: 12, rot: -0.06, drip: true },
+      { text: 'MAINTENANCE', x: 80, y: 310, font: '70px Bangers, Impact, sans-serif', fill: '#d8d3ea' },
+      { text: tags[0] || '', x: 620, y: 150, font: '64px "Permanent Marker", cursive', fill: '#37e0ff', rot: 0.05 },
+      { text: tags[1] || '', x: 660, y: 300, font: '64px "Permanent Marker", cursive', fill: '#b6ff3c', rot: -0.06 }]); }
+    function wallB() { return wallTex([
+      { text: 'AI PIPELINE', x: 70, y: 170, font: '120px Bangers, Impact, sans-serif', fill: '#d8d3ea' },
+      { text: 'RESCUE', x: 70, y: 300, font: '150px "Rubik Wet Paint", Impact, sans-serif', fill: '#ff3fa4', stroke: '#0b0618', lw: 10, rot: -0.03, drip: true },
+      { text: tags[2] || '', x: 640, y: 160, font: '64px "Permanent Marker", cursive', fill: '#ffd23f', rot: -0.05 },
+      { text: tags[3] || '', x: 660, y: 320, font: '64px "Permanent Marker", cursive', fill: '#37e0ff', rot: 0.06 }]); }
+    var wallH = size.y + 22, wallW = Math.max(size.x, size.z) + 44;
+    var matA = new THREE.MeshStandardMaterial({ map: wallA(), roughness: 0.95 }), matB = new THREE.MeshStandardMaterial({ map: wallB(), roughness: 0.95 });
+    var wA = new THREE.Mesh(new THREE.PlaneGeometry(wallW, wallH), matA); wA.position.set(centre.x, GROUND + wallH / 2, box.min.z - 9); wA.receiveShadow = true; world.add(wA); occluders.push(wA);
+    var wB = new THREE.Mesh(new THREE.PlaneGeometry(wallW, wallH), matB); wB.rotation.y = Math.PI / 2; wB.position.set(box.min.x - 9, GROUND + wallH / 2, centre.z); wB.receiveShadow = true; world.add(wB); occluders.push(wB);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { if (disposed) return; matA.map = wallA(); matB.map = wallB(); matA.needsUpdate = matB.needsUpdate = true; });
+
+    scene.add(new THREE.HemisphereLight(0xa99bff, 0x2a1f4a, 1.15));
+    var sun = new THREE.DirectionalLight(0xffd9a0, 1.5);
+    sun.position.set(centre.x + 22, box.max.y + 34, centre.z + 26); sun.target.position.copy(centre); scene.add(sun.target);
+    sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
+    var sc = sun.shadow.camera, ext = Math.max(size.x, size.z) / 2 + 14; sc.left = -ext; sc.right = ext; sc.top = ext; sc.bottom = -ext; sc.near = 1; sc.far = 140;
+    scene.add(sun);
+    var glow = new THREE.PointLight(0x18d9d0, 2.2, 80); glow.position.set(centre.x, GROUND + 2, centre.z); scene.add(glow);
+
+    /* ---------- pipes from the layout ---------- */
+    var UP = new THREE.Vector3(0, 1, 0), stationPoint = {};
+    nav.stations.forEach(function (s) { stationPoint[s.point] = s; });
+    function kindAt(i) { // what joins the pipes at polyline point i
+      if (stationPoint[i]) return 'station';
+      var before = nav.edges[i - 1], after = nav.edges[i];
+      if (before && after && before.kind === 'walk' && after.kind === 'walk') return 'elbow';
+      return 'hub';
+    }
+    function trim(i) { var k = kindAt(i); return k === 'station' ? HUB - 0.35 : k === 'elbow' ? RB : 1.7; }
+
+    nav.edges.forEach(function (e) {
+      var a = V(e.a), b = V(e.b);
+      if (e.kind === 'walk') {
+        var d = b.clone().sub(a).normalize(), lift = new THREE.Vector3(0, 1, 0);
+        var A = a.clone().addScaledVector(d, trim(e.i)).add(lift), B = b.clone().addScaledVector(d, -trim(e.i + 1)).add(lift);
+        tube(A, B, R, M.glass);
+        ring(A, d, R); ring(B, d, R);
+        var len = A.distanceTo(B), n = Math.floor(len / 5);
+        for (var k = 1; k <= n; k++) { var rr = new THREE.Mesh(new THREE.TorusGeometry(R + 0.02, 0.06, 6, 36), M.gold); rr.position.copy(A).addScaledVector(d, len * k / (n + 1)); rr.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), d); world.add(rr); }
+        var gt = grateTex.clone(); gt.needsUpdate = true; gt.repeat.set(1, a.distanceTo(b) / 3);
+        var walk = flat(a, b, 1.5, a.y - 0.04, new THREE.MeshStandardMaterial({ map: gt, metalness: 0.5, roughness: 0.6 })); walk.receiveShadow = true; walk.castShadow = true; occluders.push(walk);
+        var wt = waterImg.clone(); wt.needsUpdate = true; wt.wrapS = wt.wrapT = THREE.RepeatWrapping; wt.repeat.set(1, a.distanceTo(b) / 4);
+        var wm = new THREE.MeshStandardMaterial({ map: wt, color: 0xffffff, emissive: COL.water, emissiveIntensity: 0.8, transparent: true, opacity: 0.85, roughness: 0.2 });
+        flat(a, b, 2.3, a.y - 0.42, wm);
+        segWater.push({ seg: e.seg, mat: wm, tex: wt, speed: 1 });
+      } else {
+        var lo = V(e.lo), hi = V(e.hi);
+        tube(lo.clone().setY(lo.y + 1.6), hi.clone().setY(hi.y + 0.4), RV, M.glass);
+        ring(lo.clone().setY(lo.y + 3.3), UP, RV); ring(hi.clone().setY(hi.y - 0.9), UP, RV);
+        if (e.kind === 'ladder') {
+          [-0.28, 0.28].forEach(function (o) { var rail = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, hi.y - lo.y + 1.2, 8), M.yellow); rail.position.set(lo.x + o, (lo.y + hi.y) / 2 + 0.6, lo.z - 0.55); rail.castShadow = true; world.add(rail); });
+          for (var y = lo.y + 0.35; y < hi.y + 1.1; y += 0.42) { var rung = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.05, 0.05), M.yellow); rung.position.set(lo.x, y, lo.z - 0.55); world.add(rung); }
+        } else {
+          var plat = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 0.16, 28), M.gold); plat.position.set(lo.x, lo.y + 0.02, lo.z); plat.castShadow = true; world.add(plat);
+          var post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, hi.y - lo.y + 2.2, 8), M.blue); post.position.set(lo.x + 1.0, (lo.y + hi.y) / 2 + 1.1, lo.z); world.add(post);
+          e.platform = plat;
+        }
+      }
+    });
+
+    nav.pts.forEach(function (p, i) {
+      var at = V(p), k = kindAt(i);
+      if (!nav.pts.some(function (q) { return q !== p && q.x === p.x && q.z === p.z && q.y < p.y; })) pillar(p, k === 'station' ? 1.0 : 0.75);
+      var pad = new THREE.Mesh(new THREE.CylinderGeometry(k === 'station' ? 2.0 : 1.45, k === 'station' ? 2.0 : 1.45, 0.12, 32), new THREE.MeshStandardMaterial({ color: 0x2b3140, metalness: 0.6, roughness: 0.5 }));
+      pad.position.set(p.x, p.y - 0.05, p.z); pad.receiveShadow = true; world.add(pad); occluders.push(pad);
+      var rim = new THREE.Mesh(new THREE.TorusGeometry(k === 'station' ? 2.0 : 1.45, 0.07, 8, 40), M.gold); rim.rotation.x = Math.PI / 2; rim.position.set(p.x, p.y + 0.02, p.z); world.add(rim);
+      var pool = new THREE.Mesh(new THREE.CylinderGeometry(k === 'station' ? 2.25 : 1.6, k === 'station' ? 2.25 : 1.6, 0.04, 32), new THREE.MeshStandardMaterial({ color: COL.water, emissive: COL.water, emissiveIntensity: 0.55, transparent: true, opacity: 0.6 }));
+      pool.position.set(p.x, p.y - 0.42, p.z); world.add(pool);
+      if (k === 'elbow') {
+        var d1 = V(nav.edges[i - 1].b).sub(V(nav.edges[i - 1].a)).normalize(), d2 = V(nav.edges[i].b).sub(V(nav.edges[i].a)).normalize();
+        var c0 = at.clone().addScaledVector(d1, -RB).add(UP), c2 = at.clone().addScaledVector(d2, RB).add(UP), c1 = at.clone().add(UP);
+        world.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(c0, c1, c2), 18, R, 28, false), M.glass));
+      } else {
+        var r = k === 'station' ? HUB : 2.0;
+        var hub = new THREE.Mesh(new THREE.SphereGeometry(r, 32, 20), M.glass); hub.position.set(p.x, p.y + 1.1, p.z); world.add(hub);
+        var eq = new THREE.Mesh(new THREE.TorusGeometry(r + 0.03, 0.12, 8, 48), M.blue); eq.rotation.x = Math.PI / 2; eq.position.copy(hub.position); eq.position.y = p.y + 2.6; eq.scale.setScalar(0.72); world.add(eq);
+      }
+      if (k === 'station') {
+        var s = stationPoint[i], label = sign(mission.stations[s.index], 2.6, 0.95); label.position.set(p.x, p.y + 3.25, p.z); world.add(label); signs.push(label);
+        if (s.index % 2 === 0) { var lamp = new THREE.PointLight(0xffb45a, 3.2, 18); lamp.position.set(p.x, p.y + 2.3, p.z); scene.add(lamp); }
+        var bulb = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffd9a0 })); bulb.position.set(p.x, p.y + 2.55, p.z); world.add(bulb);
+      }
+    });
+
+    /* pump beside the first station, gate at the last */
+    var p0 = nav.stations[0].p, pump = new THREE.Group();
+    var body = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.5, 1.6), M.yellow.clone()); body.position.y = 0.75; body.castShadow = true; pump.add(body); occluders.push(body);
+    var fan = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.25, 6), M.blue); fan.rotation.z = Math.PI / 2; fan.position.set(1.25, 0.8, 0); pump.add(fan);
+    var pl = sign((mission.tag || 'PIPE') + ' pump', 2.0, 0.7); pl.position.set(0, 2.0, 0); pump.add(pl);
+    pump.position.set(p0.x + 3.6, p0.y - 0.5, p0.z + 1.2); world.add(pump); spin.push({ o: fan, axis: 'x', rate: 3 });
+
+    var last = nav.stations[nav.stations.length - 1].p, gate = new THREE.Group(), bars = [];
+    var gateMat = new THREE.MeshStandardMaterial({ color: COL.bad, emissive: COL.bad, emissiveIntensity: 0.9, metalness: 0.4, roughness: 0.4 });
+    var gring = new THREE.Mesh(new THREE.TorusGeometry(2.1, 0.28, 12, 48), gateMat); gring.position.y = 1.6; gate.add(gring);
+    for (var gb = -2; gb <= 2; gb++) { var bar = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 3.6, 8), gateMat); bar.position.set(gb * 0.72, 1.6, 0); gate.add(bar); bars.push(bar); }
+    var lastEdge = nav.edges[nav.edges.length - 1], gd = V(lastEdge.b).sub(V(lastEdge.a)).normalize();
+    gate.position.set(last.x + gd.x * 2.2, last.y, last.z + gd.z * 2.2); gate.lookAt(last.x, last.y, last.z); world.add(gate);
+
+    /* ---------- faults as physical things ---------- */
+    var faultObj = {};
+    mission.faults.forEach(function (f) {
+      var s = Nav.faultSpot(nav, f.segment); if (!s) return;
+      var lat = new THREE.Vector3(-s.dz, 0, s.dx), at = new THREE.Vector3(s.x, s.y, s.z), o = { fault: f, at: at, lat: lat, status: 'open', fx: 0 };
+      var mark = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.07, 8, 36), new THREE.MeshBasicMaterial({ color: f.type === 'leak' ? COL.bad : COL.sun }));
+      mark.rotation.x = Math.PI / 2; mark.position.copy(at).setY(at.y + 0.06); world.add(mark); o.mark = mark; pulses.push(mark);
+      if (f.type === 'leak') {
+        o.origin = at.clone().addScaledVector(lat, 1.15).setY(at.y + 2.25);
+        var crack = new THREE.Group();
+        [[0, 0, 0.5, 0.4], [0.2, 0.15, 0.45, -0.7], [-0.15, -0.1, 0.4, 1.2], [0.05, -0.25, 0.35, -0.2]].forEach(function (c) {
+          var l = new THREE.Mesh(new THREE.BoxGeometry(c[2], 0.05, 0.05), new THREE.MeshBasicMaterial({ color: COL.bad })); l.position.set(c[0], c[1], 0); l.rotation.z = c[3]; crack.add(l); });
+        crack.position.copy(o.origin); crack.lookAt(o.origin.clone().add(lat).setY(o.origin.y + 0.9)); world.add(crack); o.crack = crack;
+        var N = 110, pos = new Float32Array(N * 3), vel = [];
+        for (var k = 0; k < N; k++) vel.push({ life: Math.random() * 1.2, v: new THREE.Vector3() });
+        var geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        var spray = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0x9ff6ff, size: 0.2, map: dropTex, alphaTest: 0.2, transparent: true, opacity: 0.95, depthWrite: false }));
+        spray.frustumCulled = false; world.add(spray); o.spray = spray; o.vel = vel;
+        var valve = new THREE.Group(), wheel = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.08, 8, 24), M.red.clone()); valve.add(wheel);
+        [0, Math.PI / 2].forEach(function (an) { var sp = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.07, 0.07), wheel.material); sp.rotation.z = an; valve.add(sp); });
+        valve.position.copy(at).addScaledVector(lat, -1.95).setY(at.y + 1.3); valve.lookAt(valve.position.clone().addScaledVector(lat, -1)); world.add(valve); o.valve = valve; o.valveMat = wheel.material;
+        var stem = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.4, 8), M.gold); stem.position.copy(valve.position).addScaledVector(lat, 0.2); stem.quaternion.setFromUnitVectors(UP, lat); world.add(stem);
+      } else {
+        var lump = new THREE.Mesh(new THREE.IcosahedronGeometry(0.75, 0), M.lump); lump.position.copy(at).addScaledVector(lat, 0.25).setY(at.y + 0.55); lump.scale.set(1, 0.85, 1.1); lump.castShadow = true; world.add(lump); o.lump = lump;
+        var tag = capsule(f.label, true); tag.position.copy(at).setY(at.y + 1.75); world.add(tag); o.tag = tag;
+      }
+      /* close-up camera: look from whichever side of the pipe has more room */
+      o.viewYaw = [1, -1].map(function (side) {
+        var yaw = Math.atan2(lat.x * side, lat.z * side) + 0.45 * side, cx = at.x + Math.sin(yaw) * 5.4, cz = at.z + Math.cos(yaw) * 5.4, room = Infinity;
+        nav.pts.forEach(function (q) { room = Math.min(room, Math.sqrt(Math.pow(q.x - cx, 2) + Math.pow(q.z - cz, 2))); });
+        return { yaw: yaw, room: room };
+      }).sort(function (x, y) { return y.room - x.room; })[0].yaw;
+      faultObj[f.id] = o;
+    });
+
+    /* ---------- the engineer ---------- */
+    var player = new THREE.Group();
+    (function () {
+      var torso = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.3, 0.62, 12), M.suit); torso.position.y = 0.92; player.add(torso);
+      var stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.305, 0.305, 0.07, 12), new THREE.MeshStandardMaterial({ color: 0xe8e8e8, emissive: 0x555555 })); stripe.position.y = 0.8; player.add(stripe);
+      var head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 10), new THREE.MeshStandardMaterial({ color: 0xe9b58c, roughness: 0.8 })); head.position.y = 1.4; player.add(head);
+      var hat = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), M.yellow); hat.position.y = 1.44; player.add(hat);
+      var brim = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.03, 14), M.yellow); brim.position.y = 1.45; player.add(brim);
+      var pack = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.42, 0.2), M.dark); pack.position.set(0, 0.98, -0.3); player.add(pack);
+      player.userData.legs = [-0.13, 0.13].map(function (x) { var leg = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.6, 8), M.suit); leg.position.set(x, 0.32, 0); player.add(leg); return leg; });
+      player.userData.arms = [-0.36, 0.36].map(function (x) { var arm = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.5, 8), M.suit); arm.position.set(x, 0.95, 0); player.add(arm); return arm; });
+      player.traverse(function (o) { if (o.isMesh) o.castShadow = true; });
+    })();
+    scene.add(player);
+    var first = nav.pts[0], second = nav.pts[1];
+    var P = { x: first.x, y: first.y, z: first.z, heading: Math.atan2(second.x - first.x, second.z - first.z), mode: 'walk', vert: null, ride: null, step: 0 };
+
+    /* ---------- camera ---------- */
+    var cam = { yaw: P.heading + Math.PI, pitch: 0.42, dist: 8, mode: 'follow', zoom: 1, focus: null, lastDrag: -10, pos: new THREE.Vector3(), look: new THREE.Vector3() };
+    function angleTo(a, b) { var d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; }
+
+    /* ---------- input ---------- */
+    var keys = {}, joy = { x: 0, y: 0, id: null }, drag = null, near = null, lastPrompt = '', view = null, capsules = [], gateOpen = false, gateReady = false, stationShown = -1;
+    function typing() { var t = document.activeElement && document.activeElement.tagName; return t === 'INPUT' || t === 'TEXTAREA'; }
+    function onKey(e) {
+      if (typing() || cam.focus) return;
+      var k = e.key.length === 1 ? e.key.toLowerCase() : e.key, down = e.type === 'keydown';
+      if (['w', 'a', 's', 'd', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'q', 'r'].indexOf(k) >= 0) { keys[k] = down; e.preventDefault(); }
+      if (down && !e.repeat && (k === 'e' || k === ' ')) { if (document.activeElement && document.activeElement.tagName === 'BUTTON' && k === ' ') return; e.preventDefault(); interact(); }
+      if (down && !e.repeat && k === 'm') { cycleView(); cb.onView && cb.onView(cam.mode); }
+    }
+    function onBlur() { keys = {}; }
+    root.addEventListener('keydown', onKey); root.addEventListener('keyup', onKey); root.addEventListener('blur', onBlur);
+    var el = renderer.domElement;
+    function pd(e) { drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; try { el.setPointerCapture(e.pointerId); } catch (x) {} }
+    function pm(e) { if (!drag || drag.id !== e.pointerId) return; cam.yaw -= (e.clientX - drag.x) * 0.006; cam.pitch = Math.max(0.08, Math.min(1.25, cam.pitch + (e.clientY - drag.y) * 0.005)); drag.x = e.clientX; drag.y = e.clientY; cam.lastDrag = anim.t; }
+    function pu(e) { if (drag && drag.id === e.pointerId) drag = null; }
+    el.addEventListener('pointerdown', pd); el.addEventListener('pointermove', pm); el.addEventListener('pointerup', pu); el.addEventListener('pointercancel', pu);
+    function jd(e) { joy.id = e.pointerId; try { joyEl.setPointerCapture(e.pointerId); } catch (x) {} jm(e); e.preventDefault(); }
+    function jm(e) {
+      if (joy.id !== e.pointerId) return;
+      var r = joyEl.getBoundingClientRect(), x = (e.clientX - r.left - r.width / 2) / (r.width / 2), y = (e.clientY - r.top - r.height / 2) / (r.height / 2), l = Math.sqrt(x * x + y * y);
+      if (l > 1) { x /= l; y /= l; } joy.x = x; joy.y = y;
+      if (joyEl.firstElementChild) joyEl.firstElementChild.style.transform = 'translate(' + (x * 30) + 'px,' + (y * 30) + 'px)';
+    }
+    function ju(e) { if (joy.id !== e.pointerId) return; joy.id = null; joy.x = joy.y = 0; if (joyEl.firstElementChild) joyEl.firstElementChild.style.transform = ''; }
+    if (joyEl) { joyEl.addEventListener('pointerdown', jd); joyEl.addEventListener('pointermove', jm); joyEl.addEventListener('pointerup', ju); joyEl.addEventListener('pointercancel', ju); }
+
+    function interact() {
+      if (cam.focus || P.mode !== 'walk' || !near) return;
+      if (near.type === 'vertical') {
+        var e = near.edge;
+        if (e.kind === 'ladder') { P.mode = 'ladder'; P.vert = e; P.x = e.a.x; P.z = e.a.z + 0.05; P.heading = Math.PI; P.y = near.end === 'bottom' ? e.lo.y + 0.03 : e.hi.y - 0.03; }
+        else { P.mode = 'lift'; P.vert = e; P.ride = { t: 0, from: near.end === 'bottom' ? e.lo.y : e.hi.y, to: near.end === 'bottom' ? e.hi.y : e.lo.y }; P.x = e.a.x; P.z = e.a.z; }
+      } else if (near.type === 'fault') cb.onFault && cb.onFault(near.id);
+      else if (near.type === 'gate') cb.onGate && cb.onGate();
+    }
+    function cycleView() {
+      var order = ['follow', 'high', 'map']; cam.mode = order[(order.indexOf(cam.mode) + 1) % 3];
+      if (cam.mode === 'map') { cam.yaw = Math.PI / 4; cam.pitch = 0.62; } else cam.pitch = cam.mode === 'high' ? 1.0 : 0.42;
+      return cam.mode;
+    }
+    function zoom(f) { cam.zoom = Math.max(0.5, Math.min(2, cam.zoom * f)); }
+    function onWheel(e) { e.preventDefault(); zoom(e.deltaY > 0 ? 1.12 : 0.89); }
+    el.addEventListener('wheel', onWheel, { passive: false });
+
+    function findNear() {
+      if (P.mode !== 'walk') return null;
+      var v = Nav.nearVertical(nav, P), best = null, bd = 3.4;
+      Object.keys(faultObj).forEach(function (id) {
+        var o = faultObj[id]; if (Math.abs(o.at.y - P.y) > 0.5) return;
+        var d = Math.sqrt(Math.pow(o.at.x - P.x, 2) + Math.pow(o.at.z - P.z, 2));
+        if (d < bd) { bd = d; best = { type: 'fault', id: id, label: (o.status === 'fixed' ? 'Review the ' : 'Inspect the ') + (o.fault.type === 'leak' ? 'leak' : 'leftover') }; }
+      });
+      var gdist = Math.sqrt(Math.pow(last.x - P.x, 2) + Math.pow(last.z - P.z, 2));
+      if (Math.abs(last.y - P.y) < 0.5 && gdist < 2.6 && gdist < bd) best = { type: 'gate', label: 'Open the deploy gate panel' };
+      if (v && (!best || bd > 1.6)) return { type: 'vertical', edge: v.edge, end: v.end, label: v.edge.kind === 'ladder' ? (v.end === 'bottom' ? 'Climb the ladder' : 'Climb down the ladder') : (v.end === 'bottom' ? 'Ride the lift up' : 'Ride the lift down') };
+      return best;
+    }
+
+    /* ---------- one frame ---------- */
+    function frame() {
+      if (disposed) return;
+      raf = requestAnimationFrame(frame);
+      var dt = Math.min(clock.getDelta(), 0.05) * anim.scale; anim.t += dt;
+      var ix = (keys.d || keys.ArrowRight ? 1 : 0) - (keys.a || keys.ArrowLeft ? 1 : 0) + joy.x;
+      var iy = (keys.w || keys.ArrowUp ? 1 : 0) - (keys.s || keys.ArrowDown ? 1 : 0) - joy.y;
+      if (keys.q) { cam.yaw += 1.8 * dt; cam.lastDrag = anim.t; } if (keys.r) { cam.yaw -= 1.8 * dt; cam.lastDrag = anim.t; }
+      var moving = false;
+      if (cam.focus) { ix = iy = 0; }
+      if (P.mode === 'walk') {
+        var l = Math.sqrt(ix * ix + iy * iy);
+        if (l > 0.12) {
+          if (l > 1) { ix /= l; iy /= l; }
+          var fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw), rx = Math.cos(cam.yaw), rz = -Math.sin(cam.yaw);
+          var mx = (fx * iy + rx * ix) * SPEED * dt, mz = (fz * iy + rz * ix) * SPEED * dt;
+          var np = Nav.move(nav, P, mx, mz);
+          moving = Math.abs(np.x - P.x) + Math.abs(np.z - P.z) > 1e-4;
+          P.x = np.x; P.z = np.z; P.y = np.y; P.heading = Math.atan2(mx, mz);
+        }
+      } else if (P.mode === 'ladder') {
+        var e = P.vert; P.y += iy * CLIMB * dt; moving = Math.abs(iy) > 0.12;
+        if (P.y >= e.hi.y) { P.y = e.hi.y; P.mode = 'walk'; P.vert = null; P.x = e.a.x; P.z = e.a.z; }
+        else if (P.y <= e.lo.y) { P.y = e.lo.y; P.mode = 'walk'; P.vert = null; P.x = e.a.x; P.z = e.a.z; }
+      } else if (P.mode === 'lift') {
+        var rd = P.ride; rd.t = Math.min(1, rd.t + dt / 2.4);
+        var k = rd.t * rd.t * (3 - 2 * rd.t); P.y = rd.from + (rd.to - rd.from) * k;
+        if (P.vert.platform) P.vert.platform.position.y = P.y + 0.02;
+        if (rd.t >= 1) { P.mode = 'walk'; P.vert = null; P.ride = null; }
+      }
+      if (moving) P.step += dt * 9;
+      var sw = moving ? Math.sin(P.step) * 0.55 : 0;
+      player.userData.legs[0].rotation.x = sw; player.userData.legs[1].rotation.x = -sw;
+      player.userData.arms[0].rotation.x = -sw * 0.8; player.userData.arms[1].rotation.x = sw * 0.8;
+      player.position.set(P.x, P.y + (moving && P.mode === 'walk' ? Math.abs(Math.sin(P.step)) * 0.05 : 0), P.z);
+      player.rotation.y += angleTo(player.rotation.y, P.heading) * Math.min(1, dt * 10);
+
+      /* camera: overview, close-up on a repair, or follow with tunnel alignment */
+      var target = new THREE.Vector3(), wantDist, wantPitch = cam.pitch, wantYaw = cam.yaw;
+      var here = Nav.nearestWalk(nav, P), inTunnel = P.mode === 'walk' && here && here.d < 0.9 && here.t > 0.12 && here.t < 0.88;
+      if (cam.focus) {
+        var fo = faultObj[cam.focus]; target.copy(fo.at).setY(fo.at.y + 1.5); wantDist = 5.6; wantPitch = 0.3;
+        wantYaw = fo.viewYaw;
+        cam.yaw += angleTo(cam.yaw, wantYaw) * Math.min(1, dt * 3);
+      } else if (cam.mode === 'map') {
+        target.copy(centre); wantDist = (Math.max(size.x, size.z, size.y * 1.6) * 0.95 + 10) * cam.zoom; wantPitch = Math.max(cam.pitch, 0.6);
+      } else if (cam.mode === 'high') { // looks down on the engineer from above the pipes
+        target.set(P.x, P.y + 1.0, P.z); wantDist = 15 * cam.zoom; wantPitch = Math.max(cam.pitch, 0.9);
+      } else {
+        target.set(P.x, P.y + 1.35, P.z);
+        wantDist = (P.mode !== 'walk' ? 8 : inTunnel ? 6 : 9) * cam.zoom;
+        if (inTunnel) wantPitch = Math.min(cam.pitch, 0.55);
+        if (inTunnel && anim.t - cam.lastDrag > 1.6) {
+          var ed = here.edge, ay = Math.atan2(-(ed.b.x - ed.a.x), -(ed.b.z - ed.a.z)), alt = ay + Math.PI;
+          var pick = Math.abs(angleTo(cam.yaw, ay)) < Math.abs(angleTo(cam.yaw, alt)) ? ay : alt;
+          cam.yaw += angleTo(cam.yaw, pick) * Math.min(1, dt * 1.6);
+        }
+      }
+      cam.dist += (wantDist - cam.dist) * Math.min(1, dt * 3);
+      var pitch = wantPitch, cp = Math.cos(pitch);
+      var want = new THREE.Vector3(target.x + Math.sin(cam.yaw) * cp * cam.dist, target.y + Math.sin(pitch) * cam.dist, target.z + Math.cos(cam.yaw) * cp * cam.dist);
+      if (cam.pos.lengthSq() === 0) { cam.pos.copy(want); cam.look.copy(target); }
+      cam.pos.lerp(want, Math.min(1, dt * 6)); cam.look.lerp(target, Math.min(1, dt * 8));
+      camera.position.copy(cam.pos); camera.lookAt(cam.look);
+      /* anything solid between the camera and what it looks at turns see-through */
+      var toLook = cam.look.clone().sub(camera.position), reach = toLook.length();
+      ray.set(camera.position, toLook.normalize()); ray.far = Math.max(0.1, reach - 0.9);
+      var blocked = ray.intersectObjects(occluders, false).map(function (h) { return h.object; });
+      occluders.forEach(function (o) {
+        var wantO = blocked.indexOf(o) >= 0 ? 0.12 : 1, mt = o.material;
+        if (mt.opacity === wantO) return;
+        mt.opacity += (wantO - mt.opacity) * Math.min(1, dt * 12); if (Math.abs(mt.opacity - wantO) < 0.03) mt.opacity = wantO;
+        var tr = mt.opacity < 1; if (mt.transparent !== tr) { mt.transparent = tr; mt.depthWrite = !tr; mt.needsUpdate = true; }
+      });
+
+      /* what can be used from here */
+      near = findNear();
+      var text = near ? near.label : '';
+      if (text !== lastPrompt) { lastPrompt = text; cb.onPrompt && cb.onPrompt(text); }
+      var st = -1; nav.stations.forEach(function (s) { if (Math.abs(s.p.y - P.y) < 0.5 && Math.pow(s.p.x - P.x, 2) + Math.pow(s.p.z - P.z, 2) < 3.2) st = s.index; });
+      if (st !== stationShown) { stationShown = st; cb.onStation && cb.onStation(st); }
+
+      /* moving parts */
+      segWater.forEach(function (w) { w.tex.offset.y += dt * (0.08 + w.speed * 0.9); });
+      spin.forEach(function (s) { s.o.rotation[s.axis] += dt * s.rate; });
+      var pulse = 1 + Math.sin(anim.t * 4) * 0.12; pulses.forEach(function (m) { if (m.visible) m.scale.set(pulse, pulse, 1); });
+      Object.keys(faultObj).forEach(function (id) {
+        var o = faultObj[id];
+        if (o.fx > 0) o.fx = Math.max(0, o.fx - dt);
+        if (o.spray) {
+          var on = o.status === 'open', arr = o.spray.geometry.attributes.position.array;
+          o.spray.visible = on || o.fx > 0;
+          for (var k = 0; k < o.vel.length; k++) {
+            var pt = o.vel[k]; pt.life -= dt;
+            if (pt.life <= 0) {
+              if (!on) { arr[k * 3 + 1] = -999; continue; }
+              pt.life = 0.7 + Math.random() * 0.7; arr[k * 3] = o.origin.x; arr[k * 3 + 1] = o.origin.y; arr[k * 3 + 2] = o.origin.z;
+              pt.v.copy(o.lat).multiplyScalar(2.2 + Math.random() * 1.6); pt.v.y = 2.4 + Math.random() * 2.2; pt.v.x += (Math.random() - 0.5) * 1.4; pt.v.z += (Math.random() - 0.5) * 1.4;
+            } else { pt.v.y -= 7.5 * dt; arr[k * 3] += pt.v.x * dt; arr[k * 3 + 1] += pt.v.y * dt; arr[k * 3 + 2] += pt.v.z * dt; }
+          }
+          o.spray.geometry.attributes.position.needsUpdate = true;
+          o.valve.rotation.z += dt * (o.fx > 0 ? 9 : on ? 0 : 0);
+        }
+        if (o.lump) { var want2 = o.status === 'fixed' || o.status === 'through' ? 0.001 : 1, s2 = o.lump.scale.x + (want2 - o.lump.scale.x) * Math.min(1, dt * 5); o.lump.scale.set(s2, s2 * 0.85, s2 * 1.1); o.lump.rotation.y += dt * (o.fx > 0 ? 6 : 0); o.lump.visible = s2 > 0.02; o.tag.visible = o.lump.visible; }
+      });
+      bars.forEach(function (b) { var to = gateOpen ? -2.6 : 1.6; b.position.y += (to - b.position.y) * Math.min(1, dt * 2.5); });
+      capsules.forEach(function (c) { c.t += dt * (0.02 + c.speed * 0.07); if (c.t > c.hi) c.t = c.lo; c.s.position.set(c.a.x + (c.b.x - c.a.x) * c.t, c.a.y + c.h + Math.sin(anim.t * 2 + c.ph) * 0.06, c.a.z + (c.b.z - c.a.z) * c.t); });
+      signs.forEach(function (sg) { sg.visible = sg.position.distanceTo(camera.position) > 5.5; });
+      renderer.render(scene, camera);
+    }
+
+    function resize() {
+      var w = host.clientWidth || 640, h = host.clientHeight || 420;
+      renderer.setSize(w, h, false); el.style.width = '100%'; el.style.height = '100%';
+      camera.aspect = w / h; camera.fov = w < h ? 68 : 55; camera.updateProjectionMatrix();
+    }
+    var ro = typeof ResizeObserver === 'function' ? new ResizeObserver(resize) : null;
+    if (ro) ro.observe(host); else root.addEventListener('resize', resize);
+    resize();
+
+    /* ---------- what the rules engine reports ---------- */
+    function update(v) {
+      view = v;
+      segWater.forEach(function (w) { var f = v.segments[w.seg] ? v.segments[w.seg].flow / 100 : 1; w.speed = f; w.mat.emissiveIntensity = 0.15 + 0.85 * f; w.mat.opacity = 0.4 + 0.5 * f; });
+      v.faults.forEach(function (f) {
+        var o = faultObj[f.id]; if (!o) return;
+        if (o.status !== f.status && f.status !== 'open') o.fx = 1.6; // repair animation
+        o.status = f.status;
+        var fixed = f.status === 'fixed';
+        o.mark.material.color.setHex(fixed ? COL.good : f.status === 'open' ? (f.type === 'leak' ? COL.bad : COL.sun) : COL.sun).convertSRGBToLinear();
+        if (o.crack) { o.crack.visible = !fixed; o.valveMat.color.setHex(fixed ? COL.good : COL.bad).convertSRGBToLinear(); o.valveMat.emissive.setHex(fixed ? COL.good : COL.bad).convertSRGBToLinear(); }
+      });
+      capsules.forEach(function (c) { world.remove(c.s); c.s.material.map.dispose(); c.s.material.dispose(); }); capsules = [];
+      v.segments.forEach(function (sg) {
+        var walk = nav.edges.filter(function (e) { return e.kind === 'walk' && e.seg === sg.index; }); if (!walk.length) return;
+        sg.capsules.forEach(function (c, k) {
+          var e = walk[k % walk.length], s = capsule(c.text, c.bad), lo = 0.22 + (k % 2) * 0.08, hi = 0.8;
+          world.add(s); capsules.push({ s: s, a: e.a, b: e.b, t: lo + (hi - lo) * ((k + 1) / (sg.capsules.length + 1)), lo: lo, hi: hi, h: 1.95 + (k % 2) * 0.42, speed: sg.flow / 100, ph: k * 1.7 });
+        });
+      });
+      gateReady = v.checklist.every(function (c) { return c.pass; }); gateOpen = v.status === 'deployed';
+      gateMat.color.setHex(gateReady || gateOpen ? COL.good : COL.bad).convertSRGBToLinear(); gateMat.emissive.setHex(gateReady || gateOpen ? COL.good : COL.bad).convertSRGBToLinear();
+    }
+
+    function dispose() {
+      disposed = true; cancelAnimationFrame(raf);
+      root.removeEventListener('keydown', onKey); root.removeEventListener('keyup', onKey); root.removeEventListener('blur', onBlur);
+      if (ro) ro.disconnect(); else root.removeEventListener('resize', resize);
+      scene.traverse(function (o) { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } });
+      renderer.dispose(); if (el.parentNode) el.parentNode.removeChild(el);
+    }
+
+    (function toLinear() {
+      var seen = [];
+      scene.traverse(function (o) {
+        if (o.isLight) { o.color.convertSRGBToLinear(); if (o.groundColor) o.groundColor.convertSRGBToLinear(); }
+        var m = o.material; if (!m || seen.indexOf(m) >= 0) return; seen.push(m);
+        if (m.color) m.color.convertSRGBToLinear(); if (m.emissive) m.emissive.convertSRGBToLinear();
+      });
+      scene.background.convertSRGBToLinear(); scene.fog.color.convertSRGBToLinear();
+    })();
+    frame();
+    return { update: update, interact: interact, cycleView: cycleView, zoom: zoom, dispose: dispose,
+      focus: function (id) { cam.focus = id && faultObj[id] ? id : null; if (cam.focus) keys = {}; },
+      /* for checks: where the player is, and a way to press keys without a keyboard */
+      state: function () { return { x: P.x, y: P.y, z: P.z, mode: P.mode, near: near ? near.type : null, view: cam.mode, zoom: cam.zoom, hidden: occluders.filter(function (o) { return o.material.opacity < 1; }).length }; },
+      press: function (k, down) { keys[k] = down; }, place: function (x, y, z) { P.x = x; P.y = y; P.z = z; P.mode = 'walk'; P.vert = null; }, timeScale: function (k) { anim.scale = k; }, lookAlong: function (yaw) { cam.yaw = yaw; cam.lastDrag = anim.t + 1e6; },
+      nav: nav };
+  }
+
+  root.World3D = { create: create };
+})(window);
+</script>
+<script>
+/* AI Pipeline Rescue - browser client. Draws what the engine reports and sends intentions.
+   With the local server running, the server decides. Without it, the same engine runs here (offline solo mode). */
+(function () {
+  'use strict';
+  var Sim = window.PipelineSim, Missions = window.PipelineMissions;
+  var app = document.getElementById('app');
+  var S = { screen: 'home', online: false, missionId: null, gameId: null, local: null, view: null, selected: null, last: null, busy: false, progress: loadProgress() };
+
+  function loadProgress() {
+    var p = { stars: {}, keywords: [], coins: 0, hints: true, difficulty: 'junior' };
+    try { var raw = localStorage.getItem('pipeline-rescue'); if (raw) { var j = JSON.parse(raw); if (j && typeof j === 'object') { p.stars = j.stars || {}; p.keywords = j.keywords || []; p.coins = j.coins || 0; p.hints = j.hints !== false; if (Sim.DIFFICULTIES[j.difficulty]) p.difficulty = j.difficulty; } } } catch (e) {}
+    return p;
+  }
+  function saveProgress() { try { localStorage.setItem('pipeline-rescue', JSON.stringify(S.progress)); } catch (e) {} }
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function uid() { return 'a' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36); }
+  function mission() { return Missions.byId(S.missionId); }
+  function wantDiff() { var m = mission(); return m && m.guided ? 'junior' : S.progress.difficulty; }
+  function hintsOn(m, v) { return !!v.coach && (m.guided || S.progress.hints); }
+
+  /* ---------- talking to the server, or to the local engine ---------- */
+  function call(method, path, body) {
+    var ctl = typeof AbortController === 'function' ? new AbortController() : null;
+    var timer = ctl ? setTimeout(function () { ctl.abort(); }, 5000) : null;
+    return fetch(path, { method: method, cache: 'no-store', signal: ctl ? ctl.signal : undefined,
+      headers: body ? { 'Content-Type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined })
+      .then(function (r) { return r.json(); }).finally(function () { if (timer) clearTimeout(timer); });
+  }
+  function detect() {
+    return call('GET', 'api/health').then(function (j) { S.online = !!(j && j.ok && j.api === 'v1'); }).catch(function () { S.online = false; });
+  }
+  function startLocal(id) {
+    var m = Missions.byId(id);
+    S.local = Sim.createGame(m, Math.random().toString(36).slice(2, 8), wantDiff());
+    S.view = Sim.view(m, S.local);
+  }
+  function startGame(id) {
+    S.missionId = id; S.selected = null; S.last = null; S.gameId = null; S.local = null;
+    if (!S.online) { startLocal(id); return Promise.resolve(); }
+    return call('POST', 'api/games', { missionId: id, difficulty: wantDiff() }).then(function (j) {
+      if (!j || !j.view) throw new Error('no view');
+      S.gameId = j.gameId; S.view = j.view;
+    }).catch(function () { S.online = false; startLocal(id); });
+  }
+  function act(a) {
+    a.actionId = uid();
+    if (!S.online) {
+      var out = Sim.applyAction(mission(), S.local, a);
+      S.local = out.state; S.view = Sim.view(mission(), S.local);
+      return Promise.resolve(out.result);
+    }
+    var path = 'api/games/' + S.gameId + '/actions';
+    function once() { return call('POST', path, a).then(function (j) { if (j && j.view) S.view = j.view; return (j && j.result) || j; }); }
+    // One retry with the same actionId: the server applies an action once, however often it arrives.
+    return once().catch(function () { return once(); }).catch(function () {
+      return { ok: false, code: 'unreachable', message: 'The local server did not answer. Check that it is still running, then try again.' };
+    });
+  }
+
+  /* ---------- the pipe ---------- */
+  function pipeSvg(m, v, interactive) {
+    var n = m.stations.length, X = 145, pad = 60, W = pad * 2 + (n - 1) * X, H = 420, half = 28;
+    var top = 140, bot = 268, o = [];
+    function sx(i) { return pad + i * X; }
+    o.push('<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:max(100%,' + Math.round(W * 0.92) + 'px);max-width:' + Math.round(W * 1.3) + 'px" role="group" aria-label="The pipeline from the interface to the deploy gate">');
+    var INK = 'var(--line)';
+    for (var by = 0; by < H; by += 34) o.push('<path d="M0 ' + by + 'H' + W + '" stroke="var(--sc-brick)" stroke-width="3"/>');
+    for (var bx = 0; bx < W; bx += 86) o.push('<path d="M' + bx + ' 0v34M' + (bx + 43) + ' 34v34M' + bx + ' 68v34" stroke="var(--sc-brick)" stroke-width="3"/>');
+    o.push('<g aria-hidden="true"><text x="' + (pad - 26) + '" y="96" font-family="var(--paint)" font-size="92" fill="var(--pink)" stroke="var(--acid)" stroke-width="4" paint-order="stroke" transform="rotate(-4 ' + pad + ' 96)">' + esc(m.tag || '') + '</text>');
+    (m.wallTags || []).forEach(function (t, k) {
+      o.push('<text x="' + (W - 60 - k * 150) + '" y="' + (40 + (k % 2) * 30) + '" text-anchor="end" font-family="var(--marker)" font-size="24" fill="' + (k % 2 ? 'var(--acid)' : 'var(--cyan)') + '" opacity=".75" transform="rotate(' + (k % 2 ? 3 : -3) + ' ' + (W - 60 - k * 150) + ' 40)">' + esc(t) + '</text>');
+    });
+    o.push('</g><g transform="translate(0 62)">');
+    o.push('<rect x="' + (sx(0) - 14) + '" y="' + (top - 18) + '" width="' + (sx(n - 1) - sx(0) + 28) + '" height="' + (bot - top + 36) + '" rx="22" fill="var(--sc-shell)" stroke="' + INK + '" stroke-width="5"/>');
+    o.push('<rect x="' + sx(0) + '" y="' + top + '" width="' + (sx(n - 1) - sx(0)) + '" height="' + (bot - top) + '" fill="var(--sc-water)" stroke="' + INK + '" stroke-width="4"/>');
+    o.push('<rect x="' + sx(0) + '" y="' + (bot - 36) + '" width="' + (sx(n - 1) - sx(0)) + '" height="36" fill="var(--sc-flow)" opacity=".28"/>');
+    v.segments.forEach(function (sg, i) {
+      var x1 = sx(i) + half, x2 = sx(i + 1) - half, mid = (x1 + x2) / 2;
+      var faults = v.faults.filter(function (f) { return f.segment === i; });
+      var op = (0.2 + 0.8 * sg.flow / 100).toFixed(2), dur = (0.7 + (100 - sg.flow) / 100 * 2.6).toFixed(2);
+      [240, 250, 260].forEach(function (y) {
+        o.push('<path class="flow" d="M' + x1 + ' ' + y + 'H' + x2 + '" stroke="var(--sc-glass)" stroke-width="3.5" stroke-linecap="round" opacity="' + op + '" style="animation-duration:' + dur + 's"/>');
+      });
+      var gx = faults.length ? mid - 26 : mid, gc = sg.flow >= 80 ? 'var(--sc-good)' : sg.flow >= 40 ? 'var(--sc-warn)' : 'var(--sc-bad)';
+      o.push('<circle cx="' + gx + '" cy="100" r="17" fill="' + INK + '" stroke="' + gc + '" stroke-width="4"/><text x="' + gx + '" y="104.5" text-anchor="middle" font-size="12" font-weight="700" fill="var(--sc-text)">' + sg.flow + '</text>');
+      sg.capsules.forEach(function (c, j) {
+        var y = 149 + j * 27, w = Math.min(x2 - x1 - 2, 88);
+        o.push('<rect x="' + (mid - w / 2) + '" y="' + y + '" width="' + w + '" height="22" rx="11" fill="' + (c.bad ? 'var(--sc-cap-bad)' : 'var(--sc-cap)') + '" stroke="' + INK + '" stroke-width="2.5"/>');
+        o.push('<text x="' + mid + '" y="' + (y + 15) + '" text-anchor="middle" font-size="10.5" font-weight="700" fill="' + (c.bad ? 'var(--sc-cap-bad-ink)' : 'var(--sc-cap-ink)') + '">' + esc(c.text) + (c.bad ? ' \u2715' : '') + '</text>');
+      });
+      faults.forEach(function (f) {
+        var fx = mid + 22;
+        if (f.type === 'leak') {
+          if (f.status === 'fixed') {
+            o.push('<path d="M' + (fx - 16) + ' ' + top + 'h32" stroke="var(--sc-good)" stroke-width="7" stroke-linecap="round"/>');
+          } else {
+            o.push('<polygon points="' + (fx - 16) + ',' + (top - 6) + ' ' + (fx - 8) + ',' + (top + 7) + ' ' + fx + ',' + (top - 1) + ' ' + (fx + 8) + ',' + (top + 9) + ' ' + (fx + 16) + ',' + (top - 6) + '" fill="var(--sc-bg)" stroke="' + INK + '" stroke-width="2"/>');
+            o.push('<path d="M' + (fx - 16) + ' ' + (top - 2) + 'l8 9l8 -8l8 10l8 -11" fill="none" stroke="' + (f.status === 'patched' ? 'var(--sc-warn)' : 'var(--sc-bad)') + '" stroke-width="4"/>');
+            if (f.status === 'open') {
+              o.push('<path class="flow" d="M' + fx + ' ' + (top - 4) + 'c-4 -26 -14 -44 -28 -56M' + fx + ' ' + (top - 4) + 'c2 -28 4 -46 8 -66M' + fx + ' ' + (top - 4) + 'c8 -24 20 -38 34 -46" fill="none" stroke="var(--sc-flow)" stroke-width="5" stroke-linecap="round"/>');
+              if (sg.changed[0]) o.push('<text x="' + (fx + 6) + '" y="50" text-anchor="middle" font-family="var(--marker)" font-size="15" fill="var(--sc-bad)" stroke="' + INK + '" stroke-width="3" paint-order="stroke">lost from ' + esc(sg.changed[0].before) + '</text>');
+            } else {
+              o.push('<rect x="' + (fx - 20) + '" y="' + (top - 12) + '" width="40" height="8" rx="2" fill="var(--sc-warn)" opacity=".85"/>');
+            }
+          }
+        } else if (f.status === 'open' || f.status === 'patched') {
+          var lx = x2 - 16;
+          o.push('<polygon points="' + (lx - 12) + ',' + bot + ' ' + (lx - 15) + ',' + (bot - 18) + ' ' + (lx - 6) + ',' + (bot - 36) + ' ' + (lx + 6) + ',' + (bot - 42) + ' ' + (lx + 14) + ',' + (bot - 24) + ' ' + (lx + 12) + ',' + bot + '" fill="var(--sc-lump)" stroke="' + (f.status === 'patched' ? 'var(--sc-warn)' : INK) + '" stroke-width="3"' + (f.status === 'patched' ? ' stroke-dasharray="4 3"' : '') + '/>');
+          o.push('<rect x="' + (mid - 50) + '" y="280" width="100" height="22" rx="11" fill="' + INK + '" stroke="var(--sc-warn)" stroke-width="2.5"/><text x="' + mid + '" y="295" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--sc-lump-ink)">' + esc(f.label) + '</text>');
+        } else if (f.status === 'fixed') {
+          o.push('<path d="M' + (mid - 8) + ' 290l6 6l11 -13" fill="none" stroke="var(--sc-good)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>');
+        }
+        if (interactive) {
+          var word = f.type === 'leak' ? 'Leak' : 'Leftover', state = f.status === 'fixed' ? 'fixed' : f.status === 'open' ? 'open' : 'shortcut applied';
+          o.push('<rect class="hit' + (S.selected === f.id ? ' on' : '') + '" data-act="select" data-id="' + esc(f.id) + '" role="button" tabindex="0" aria-label="' + word + ' between ' + esc(sg.from) + ' and ' + esc(sg.to) + ', ' + state + '" x="' + (x1 - 2) + '" y="34" width="' + (x2 - x1 + 4) + '" height="274" rx="10"/>');
+        }
+      });
+    });
+    o.push('<path d="M' + sx(0) + ' ' + top + 'H' + sx(n - 1) + 'M' + sx(0) + ' ' + bot + 'H' + sx(n - 1) + '" stroke="var(--sc-glass)" stroke-width="3" fill="none" opacity=".7"/>');
+    var open = v.checklist.every(function (c) { return c.pass; }) || v.status === 'deployed';
+    m.stations.forEach(function (name, i) {
+      var x = sx(i), last = i === n - 1;
+      o.push('<rect x="' + (x - half) + '" y="122" width="' + (half * 2) + '" height="164" rx="9" fill="' + (i === 0 ? 'var(--sc-cap)' : 'var(--sc-station)') + '" stroke="' + INK + '" stroke-width="4"/>');
+      o.push('<rect x="' + (x - half) + '" y="122" width="' + (half * 2) + '" height="14" rx="6" fill="' + (last ? (open ? 'var(--sc-good)' : 'var(--sc-bad)') : 'var(--sc-warn)') + '" stroke="' + INK + '" stroke-width="4"/>');
+      if (i === 0) o.push('<rect x="' + (x - 17) + '" y="190" width="34" height="24" rx="3" fill="none" stroke="var(--sc-cap-ink)" stroke-width="2.5"/><path d="M' + (x - 9) + ' 222h18" stroke="var(--sc-cap-ink)" stroke-width="2.5"/>');
+      else if (last) o.push('<rect x="' + (x - 11) + '" y="204" width="22" height="16" rx="3" fill="' + (open ? 'var(--sc-good)' : 'var(--sc-bad)') + '"/><path d="M' + (x - 6) + ' 204v-5a6 6 0 0 1 12 0' + (open ? '' : 'v5') + '" fill="none" stroke="' + (open ? 'var(--sc-good)' : 'var(--sc-bad)') + '" stroke-width="3.5"/>');
+      else o.push('<text x="' + x + '" y="211" text-anchor="middle" font-size="20" font-weight="700" fill="var(--sc-dim)">' + i + '</text>');
+      o.push('<text x="' + x + '" y="326" text-anchor="middle" font-family="var(--display)" font-size="17" letter-spacing="1" fill="var(--sc-text)" stroke="' + INK + '" stroke-width="3" paint-order="stroke">' + esc(name) + '</text>');
+    });
+    var sel = v.faults.filter(function (f) { return f.id === S.selected; })[0];
+    var ex = sel ? sx(sel.segment) + half + 14 : sx(0) + half + 14;
+    o.push('<g transform="translate(' + ex + ' 264) scale(.78)" aria-hidden="true"><g stroke="' + INK + '" stroke-width="2.5"><rect x="-8" y="-28" width="16" height="21" rx="5" fill="var(--sc-suit)"/><rect x="-7" y="-9" width="6" height="10" rx="2" fill="var(--sc-suit)"/><rect x="1" y="-9" width="6" height="10" rx="2" fill="var(--sc-suit)"/><circle cy="-37" r="10" fill="var(--sun)"/><rect x="-7" y="-39" width="14" height="5" rx="2.5" fill="var(--cyan)"/></g></g>');
+    o.push('</g>');
+    o.push('</svg>');
+    return o.join('');
+  }
+
+  /* ---------- screens ---------- */
+  function header() {
+    return '<header class="top"><div class="brand">AI Pipeline Rescue</div><span class="mode' + (S.online ? '' : ' off') + '">' +
+      (S.online ? 'Connected to the local server' : 'Offline solo mode: this browser runs the rules') + '</span></header>';
+  }
+  function starText(n) { return n ? '\u2605'.repeat(n) + '\u2606'.repeat(3 - n) : '\u2606\u2606\u2606'; }
+
+  function home() {
+    var demo = Missions.byId('rag-restore-source');
+    var h = header() + '<section class="stack"><p class="eyebrow">A learning game built from the Sprint 2 material</p><h1>Clear the pipeline before deploy</h1>' +
+      '<p class="lede">A question enters the pipeline and flows through it as a current. Every station is a step from the Sprint 2 roadmap. Somewhere the pipe is cracked or blocked. Follow the flow, pick the right tool, fix the cause, and the deploy gate opens. No winners, no losers: the team ships together.</p>' +
+      '<div class="row"><button class="btn primary" data-act="open" data-id="practice-pipe">How the game works<small>A one-minute practice pipe</small></button>' +
+      '<button class="btn" data-act="open" data-id="rag-restore-source">Play Level 2<small>RAG: restore the source</small></button>' +
+      '<button class="btn" data-act="notebook">Field notebook<small>' + S.progress.keywords.length + ' keywords collected</small></button></div></section>';
+    h += '<div class="scene" aria-hidden="true">' + pipeSvg(demo, Sim.view(demo, Sim.createGame(demo, 'preview')), false) + '</div>';
+    h += '<section class="stack"><h2>Levels</h2><div class="missions">';
+    Missions.list.forEach(function (m) {
+      h += '<div class="panel mcard"><span class="eyebrow">' + esc(m.scenario) + '</span><h3>' + esc(m.title) + '</h3>' +
+        '<p>' + esc(m.card.mission) + '</p><span class="stars" aria-label="' + (S.progress.stars[m.id] || 0) + ' of 3 team stars">' + starText(S.progress.stars[m.id] || 0) + '</span>' +
+        '<button class="btn" data-act="open" data-id="' + esc(m.id) + '">Open the level card</button></div>';
+    });
+    Missions.locked.forEach(function (m) {
+      h += '<div class="panel mcard locked"><span class="eyebrow">' + esc(m.scenario) + '</span><h3>' + esc(m.title) + '</h3><p>' + esc(m.note) + '</p></div>';
+    });
+    return h + '</div></section>';
+  }
+
+  function card() {
+    var m = mission(), c = m.card;
+    return header() + '<section class="panel stack"><p class="eyebrow">Level card \u00b7 ' + esc(m.scenario) + '</p><h1>' + esc(m.title) + '</h1>' +
+      '<dl class="card"><dt>About</dt><dd>' + esc(c.about) + '</dd><dt>Mission</dt><dd>' + esc(c.mission) + '</dd><dt>What to fix</dt><dd>' + esc(c.fix) + '</dd>' +
+      '<dt>As a team</dt><dd>' + esc(c.team) + '</dd><dt>Solo</dt><dd>' + esc(c.solo) + '</dd><dt>Topics</dt><dd>' + esc(c.topics) + '</dd></dl>' +
+      (m.guided ? '' : '<div class="stack"><h3>Difficulty</h3><div class="row" role="group" aria-label="Difficulty">' +
+        Object.keys(Sim.DIFFICULTIES).map(function (k) { return '<button class="btn' + (S.progress.difficulty === k ? ' primary' : '') + '" data-act="diff" data-id="' + k + '" aria-pressed="' + (S.progress.difficulty === k) + '">' + Sim.DIFFICULTIES[k].label + '</button>'; }).join('') +
+        '</div><p class="lede">' + esc(Sim.DIFFICULTIES[S.progress.difficulty].about) + ' The level and its topics stay the same.</p></div>') +
+      '<div class="row"><button class="btn primary" data-act="start">Go to the pipe entrance</button><button class="btn" data-act="home">Back</button></div></section>';
+  }
+
+  function iface() {
+    var m = mission();
+    return header() + '<section class="panel stack"><p class="eyebrow">The entrance \u00b7 ' + esc(m.scenario) + '</p><h1>The question enters here</h1>' +
+      '<p class="lede">' + esc(m.ticket) + '</p><form class="iface" data-form="send"><label for="req">Question</label>' +
+      '<input id="req" value="' + esc(m.requestText) + '" readonly><div class="row"><button class="btn primary" type="submit">Send the question and follow it in</button></div></form></section>';
+  }
+
+  function faultPanel(f) {
+    var h = '<div class="stack"><div class="row"><span class="tag ' + f.type + '">' + (f.type === 'leak' ? 'Leak' : 'Leftover') + '</span><h2>' + esc(f.name) + '</h2>' +
+      (f.status === 'fixed' ? '<span class="tag good">Fixed at the cause</span>' : f.status !== 'open' ? '<span class="tag warn">Shortcut applied</span>' : '') + '</div>';
+    if (f.review) {
+      h += '<h3 id="anchor-review">Review question</h3><p>' + esc(f.review.question) + '</p>';
+      if (!f.review.answered) {
+        h += '<div class="tools">'; f.review.options.forEach(function (op, i) { h += '<button class="btn wide" data-act="review" data-id="' + i + '">' + esc(op) + '</button>'; }); h += '</div>';
+      } else {
+        h += '<p class="say ' + (f.review.answered.correct ? 'good' : 'warn') + '"><b>' + (f.review.answered.correct ? 'That is it. ' : 'Not quite. ') + '</b>' + esc(f.review.answer) + '</p>';
+      }
+    }
+    if (f.status !== 'fixed') {
+      h += '<h3>1. Choose a tool</h3><div class="tools">';
+      f.tools.forEach(function (t) {
+        h += '<button class="btn wide' + (t.used ? ' used' : '') + '" data-act="tool" data-id="' + t.id + '">' + esc(t.label) + (t.used ? ' (used)' : '') + '<small>' + esc(t.about) + '</small></button>';
+      });
+      h += '</div>';
+    }
+    h += '<h3 id="anchor-evidence">' + (f.status === 'fixed' ? 'Evidence you gathered' : '2. Evidence') + '</h3>';
+    if (!f.evidence.length) h += '<p class="ev none">Nothing yet. A repair is only offered after you have looked.</p>';
+    else { h += '<ul class="plain">'; f.evidence.forEach(function (e, k) { h += '<li' + (k === f.evidence.length - 1 ? ' id="anchor-last"' : '') + ' class="ev' + (e.useful ? '' : ' none') + '"><b>' + esc(e.tool) + (e.useful ? '' : ' \u00b7 nothing useful, pressure lost') + '</b>' + esc(e.text) + '</li>'; }); h += '</ul>'; }
+    if (f.clues.length) { h += '<h3>Clues from earlier attempts</h3><ul class="plain">'; f.clues.forEach(function (c) { h += '<li class="say warn">' + esc(c) + '</li>'; }); h += '</ul>'; }
+    if (f.repairs.length) {
+      h += '<h3>3. Choose a repair</h3><div class="tools">';
+      f.repairs.forEach(function (r) { h += '<button class="btn wide" data-act="repair" data-id="' + esc(r.id) + '">' + esc(r.label) + '</button>'; });
+      h += '</div>';
+    }
+    return h + '<div class="row"><button class="btn" data-act="select" data-id="">Back to the whole pipe</button></div></div>';
+  }
+
+  function coachFor(f, v) {
+    if (f.status === 'fixed') return f.review && !f.review.answered ? 'Answer the review question below.' : 'This one is fixed at its cause. Go back to the whole pipe.';
+    if (f.status !== 'open') return 'A shortcut is in place here. The rerun at the deploy gate will show whether it holds.';
+    if (!f.evidence.length) return 'Choose a tool. Think about what kind of fault this is before you pick.';
+    if (!f.evidence.some(function (e) { return e.useful; })) return 'That tool showed nothing useful here. Try a different one.';
+    return 'You have evidence. Choose the repair that removes the cause, not the one that only hides it.';
+  }
+
+  function overviewPanel(m, v) {
+    return '<div class="stack"><h2>The job</h2><p>' + esc(m.ticket) + '</p>' +
+      '<p class="say ' + (v.answer.bad === null ? '' : v.answer.bad ? 'bad' : 'good') + '">What comes out now: <b>' + esc(v.answer.text) + '</b>' + (v.answer.bad === null ? ' Decide for yourself whether that is right.' : v.answer.bad ? ' That is not right yet.' : ' That is what should come out.') + '</p>' +
+      '<p class="lede">Select a crack or a lump in the pipe to work on it. The gauges show how much of the current gets through each stretch.</p></div>';
+  }
+
+  function gatePanel(m, v) {
+    var h = '<div class="stack"><h2>Deploy gate</h2>';
+    v.checklist.forEach(function (c) { h += '<div class="check' + (c.pass ? ' pass' : '') + '"><span>' + esc(c.label) + '</span><span>' + esc(c.value) + '</span></div>'; });
+    h += '<div class="row"><button class="btn" data-act="rerun">Rerun: ' + esc(m.rerunText.charAt(0).toLowerCase() + m.rerunText.slice(1)) + '</button><button class="btn" data-act="evaluate">Run the evaluation</button>' +
+      '<button class="btn primary" data-act="deploy">Open the gate and deploy</button></div>';
+    [['Rerun', v.rerun], ['Evaluation', v.evaluation]].forEach(function (p) {
+      if (!p[1]) return;
+      h += '<table class="rows"><caption class="eyebrow" style="text-align:left">' + p[0] + '</caption><tr><th>Case</th><th>Got</th><th>Expected</th><th></th></tr>';
+      p[1].rows.forEach(function (r) { h += '<tr><td>' + esc(r.label) + '</td><td>' + esc(r.got) + '</td><td>' + esc(r.expected) + '</td><td>' + (r.pass ? 'pass' : 'fail') + '</td></tr>'; });
+      h += '</table>';
+    });
+    return h + '</div>';
+  }
+
+  function pipe() {
+    var m = mission(), v = S.view;
+    var f = v.faults.filter(function (x) { return x.id === S.selected; })[0];
+    var h = header() + '<section class="hud"><div><p class="eyebrow">' + esc(m.scenario) + '</p><h2>' + esc(m.title) + '</h2></div>' +
+      '<div class="row"><span class="stat">Pressure ' + v.pressure + '</span><div class="bar" role="img" aria-label="Pressure ' + v.pressure + ' of 100"><i style="width:' + v.pressure + '%"></i></div>' +
+      '<span class="stat">Coins ' + v.coins + '</span><span class="stat">' + esc(v.difficulty.label) + '</span>' + (v.difficulty.hints ? '<button class="btn" data-act="hints">Hints: ' + (S.progress.hints ? 'on' : 'off') + '</button>' : '') + '<button class="btn" data-act="card">Level card</button>' + (S.flat ? '<button class="btn" data-act="flat">3D view</button>' : '') + '<button class="btn" data-act="home">Leave</button></div></section>';
+    h += '<div class="scene">' + pipeSvg(m, v, true) + '</div>';
+    h += '<div aria-live="polite" class="stack">';
+    if (S.last) h += '<p class="say ' + S.last.tone + '">' + esc(S.last.text) + '</p>';
+    if (v.status === 'paused') h += '<div class="note stack"><b>Pressure ran out. Nothing is lost.</b><p>' + esc(v.pauseHint || '') + '</p><div class="row"><button class="btn primary" data-act="continue">Continue</button></div></div>';
+    else if (hintsOn(m, v)) h += '<p class="note"><b>Next: </b>' + esc(f ? coachFor(f, v) : v.coach) + '</p>';
+    h += '</div><div class="grid2"><section class="panel">' + (f ? faultPanel(f) : overviewPanel(m, v)) + '</section><section class="panel">' + gatePanel(m, v) + '</section></div>';
+    return h;
+  }
+
+  function done() {
+    var m = mission(), v = S.view;
+    var h = header() + '<section class="panel stack"><p class="eyebrow">Post-mortem \u00b7 ' + esc(m.scenario) + '</p><h1>Deployed. The pipeline is clear.</h1>' +
+      '<p class="stars" aria-label="' + v.stars + ' of 3 team stars">' + starText(v.stars) + '</p>' +
+      '<p class="lede">Stars are one result for the whole team: one for deploying, two when no shortcut was used, three when every first tool was the right one and no repair was wrong. Coins earned: ' + v.coins + '.</p></section>';
+    h += '<section class="grid2">';
+    v.faults.forEach(function (f) {
+      var data = m.faults.filter(function (x) { return x.id === f.id; })[0];
+      var fix = data.repairs.filter(function (r) { return r.kind === 'fix'; })[0];
+      h += '<div class="panel stack"><div class="row"><span class="tag ' + f.type + '">' + (f.type === 'leak' ? 'Leak' : 'Leftover') + '</span><h3>' + esc(f.label) + '</h3></div>' +
+        '<p><b>Where: </b>between ' + esc(m.stations[f.segment]) + ' and ' + esc(m.stations[f.segment + 1]) + '.</p><p><b>The fix: </b>' + esc(fix.label) + '.</p>' +
+        '<p><b>Review: </b>' + esc(data.review.question) + '</p><p class="say good">' + esc(data.review.answer) + '</p></div>';
+    });
+    h += '</section>';
+    var got = v.keywords.filter(function (k) { return k.collected; });
+    if (v.keywords.length) h += '<section class="panel stack"><h2>Keywords you met</h2><p>' + got.length + ' of ' + v.keywords.length + ' in this level: ' + esc(got.map(function (k) { return k.label; }).join(', ') || 'none yet') + '.</p></section>';
+    return h + '<div class="row"><button class="btn primary" data-act="home">Back to the levels</button><button class="btn" data-act="replay">Play it again</button><button class="btn" data-act="notebook">Field notebook</button></div>';
+  }
+
+  function notebook() {
+    var h = header() + '<section class="stack"><p class="eyebrow">Field notebook</p><h1>Sprint 2 keywords you have met</h1>' +
+      '<p class="lede">A keyword is collected when you use it in play. This notebook is yours alone and is never compared with anyone else\'s. So far it holds the keywords of Level 2; the rest of the roadmap comes with the other levels.</p><div class="kw">';
+    Missions.list.forEach(function (m) {
+      (m.keywords || []).forEach(function (k) {
+        var have = S.progress.keywords.indexOf(k.id) >= 0;
+        h += '<div class="panel stack' + (have ? '' : ' todo') + '"><span class="eyebrow">' + esc(k.section) + '</span><h3>' + esc(k.label) + '</h3><p>' + (have ? esc(k.about) : 'Not met yet. Play ' + esc(m.number || m.title) + ' to collect it.') + '</p></div>';
+      });
+    });
+    return h + '</div><div class="row"><button class="btn" data-act="home">Back</button></div></section>';
+  }
+
+  /* ---------- the 3D world screen ---------- */
+  var W3 = null;
+  function can3d() {
+    if (S.flat || !window.THREE || !window.World3D || !window.PipelineNav || !mission() || !mission().layout) return false;
+    if (S.webgl === undefined) { try { var c = document.createElement('canvas'); S.webgl = !!(c.getContext('webgl') || c.getContext('experimental-webgl')); } catch (e) { S.webgl = false; } }
+    return S.webgl;
+  }
+  function setPrompt(text) {
+    var b = document.getElementById('actbtn'); if (!b) return;
+    S.prompt = text || '';
+    b.textContent = S.prompt; b.hidden = !S.prompt || !!S.selected || !!S.gate;
+  }
+  function render3d() {
+    var m = mission(), v = S.view;
+    if (!W3 || W3.missionId !== m.id || !document.getElementById('view3d')) {
+      if (W3) { W3.dispose(); W3 = null; }
+      app.innerHTML = header() + '<section class="hud" id="hud"></section>' +
+        '<div class="stage" id="stage"><div id="view3d"></div><div class="where" id="where" hidden></div>' +
+        '<div class="zoom"><button class="btn" data-act="zoomin" aria-label="Zoom in">+</button><button class="btn" data-act="zoomout" aria-label="Zoom out">\u2212</button></div><div class="joy" id="joy" aria-hidden="true"><i></i></div><button class="btn primary act" id="actbtn" data-act="interact" hidden></button>' +
+        '<div class="toast stack" id="toast" aria-live="polite" hidden></div><div class="sheet" id="sheet" hidden></div></div><div id="below" class="stack"></div>';
+      document.body.classList.add('playing');
+      try { document.getElementById('stage').scrollIntoView({ block: 'start' }); } catch (e2) {}
+      try {
+        W3 = window.World3D.create(document.getElementById('view3d'), m, {
+          onPrompt: setPrompt,
+          onView: function (name) { S.viewName = name; render(); },
+          onFault: function (id) { S.selected = id; S.gate = false; S.last = null; render(); },
+          onGate: function () { S.gate = true; S.selected = null; S.last = null; render(); },
+          onStation: function (i) { var w = document.getElementById('where'); if (!w) return; w.hidden = i < 0; if (i >= 0) w.textContent = (i === 0 ? 'Entrance: ' : i === m.stations.length - 1 ? '' : 'Station ' + i + ': ') + m.stations[i]; }
+        }, document.getElementById('joy'));
+        W3.missionId = m.id; S.viewName = 'follow';
+      } catch (e) { S.flat = true; W3 = null; return render(); }
+    }
+    W3.update(v); W3.focus(S.selected);
+    document.getElementById('hud').innerHTML = '<div><p class="eyebrow">' + esc(m.scenario) + '</p><h2>' + esc(m.title) + '</h2></div>' +
+      '<div class="row"><span class="stat">Pressure ' + v.pressure + '</span><div class="bar" role="img" aria-label="Pressure ' + v.pressure + ' of 100"><i style="width:' + v.pressure + '%"></i></div>' +
+      '<span class="stat">Coins ' + v.coins + '</span><span class="stat">' + esc(v.difficulty.label) + '</span><button class="btn" data-act="mapview">View: ' + ({ follow: 'Follow', high: 'High', map: 'Map' }[S.viewName || 'follow']) + '</button>' + (v.difficulty.hints ? '<button class="btn" data-act="hints">Hints: ' + (S.progress.hints ? 'on' : 'off') + '</button>' : '') +
+      '<button class="btn" data-act="card">Level card</button><button class="btn" data-act="home">Leave</button></div>';
+    var f = v.faults.filter(function (x) { return x.id === S.selected; })[0], sheet = document.getElementById('sheet');
+    /* Everything the player must see or press sits inside the stage, in view: the close button stays
+       pinned at the top of the popup, and the result and the next step are shown with it. */
+    var say = S.last ? '<p class="say ' + S.last.tone + '">' + esc(S.last.text) + '</p>' : '';
+    var next = v.status === 'paused'
+      ? '<div class="note stack"><b>Pressure ran out. Nothing is lost.</b><p>' + esc(v.pauseHint || '') + '</p><div class="row"><button class="btn primary" data-act="continue">Continue</button></div></div>'
+      : hintsOn(m, v) ? '<p class="note"><b>Next: </b>' + esc(f ? coachFor(f, v) : v.coach) + '</p>' : '';
+    var open = !!f || !!S.gate, finished = f && f.status === 'fixed' && f.review && f.review.answered;
+    sheet.hidden = !open;
+    sheet.innerHTML = !open ? '' :
+      '<div class="sheethead"><b>' + (f ? (f.type === 'leak' ? 'Leak' : 'Leftover') : 'Deploy gate') + '</b>' +
+      '<button class="btn' + (finished ? ' primary' : '') + '" data-act="closesheet">' + (finished ? 'Done. Back to the pipes' : 'Close') + '</button></div>' +
+      '<div class="stack">' + say + next + (f ? faultPanel(f) : gatePanel(m, v)) + '</div>';
+    /* keep the next thing to do in view: the evidence and repairs after a tool, the review after a fix */
+    var anchor = !f ? null : f.status === 'fixed' ? (f.review && !f.review.answered ? sheet.querySelector('#anchor-review') : null)
+      : f.evidence.length && S.last ? sheet.querySelector('#anchor-last') : null;
+    if (anchor) sheet.scrollTop = Math.max(0, anchor.offsetTop - 64);
+    else if (open && (S.sheetFor !== (S.selected || 'gate') || (f && f.status === 'fixed'))) sheet.scrollTop = 0;
+    S.sheetFor = open ? (S.selected || 'gate') : null;
+    var toast = document.getElementById('toast');
+    toast.hidden = open || (!say && !next); toast.innerHTML = open ? '' : say + next;
+    var b = '<p class="lede">Move with W A S D or the arrow keys, or the stick on a touch screen. Drag to turn the camera, Q and R also turn it. Press E or the yellow button to use a ladder, the lift, a fault or the gate. M or the View button switches between follow, high and map views. Scroll, or use + and \u2212, to zoom. Anything standing between the camera and you turns see-through.</p>' +
+      '<div class="row"><button class="btn" data-act="flat">Use the flat view instead</button></div>';
+    document.getElementById('below').innerHTML = b;
+    setPrompt(S.prompt);
+  }
+
+  function render() {
+    if (S.screen === 'pipe' && can3d()) return render3d();
+    if (W3) { W3.dispose(); W3 = null; }
+    document.body.classList.remove('playing');
+    var fn = { home: home, card: card, iface: iface, pipe: pipe, done: done, notebook: notebook }[S.screen] || home;
+    app.innerHTML = fn();
+  }
+
+  /* ---------- acting ---------- */
+  function harvest() {
+    (S.view.keywords || []).forEach(function (k) { if (k.collected && S.progress.keywords.indexOf(k.id) < 0) S.progress.keywords.push(k.id); });
+    saveProgress();
+  }
+  function send(a, tone) {
+    if (S.busy) { S.queued = a; return; } // keep the latest click instead of dropping it
+    S.busy = true;
+    var job;
+    try { job = act(a); } catch (e) { job = Promise.resolve({ ok: false, code: 'client_error', message: 'That did not go through. Try again.' }); }
+    job.then(function (r) {
+      S.busy = false;
+      var t = tone || (r.ok ? 'good' : 'warn');
+      if (r.code === 'no_evidence' || r.code === 'wrong_repair' || r.code === 'failed' || r.code === 'gate_locked') t = 'warn';
+      if (r.code === 'reviewed') t = r.correct ? 'good' : 'warn';
+      S.last = { text: r.message || '', tone: t };
+      harvest();
+      if (S.view.status === 'deployed') {
+        S.progress.stars[S.missionId] = Math.max(S.progress.stars[S.missionId] || 0, S.view.stars);
+        S.progress.coins += S.view.coins; saveProgress();
+        if (W3) { // let the gate open in the world before the post-mortem
+          S.selected = null; S.gate = false; render();
+          return setTimeout(function () { if (S.screen === 'pipe' && S.view && S.view.status === 'deployed') { S.screen = 'done'; render(); } }, 2600);
+        }
+        S.screen = 'done';
+      }
+      render();
+      if (S.queued) { var q = S.queued; S.queued = null; if (S.screen === 'pipe') send(q); }
+    });
+  }
+
+  function handle(actName, id) {
+    if (actName === 'home') { S.screen = 'home'; return render(); }
+    if (actName === 'notebook') { S.screen = 'notebook'; return render(); }
+    if (actName === 'open') { S.missionId = id; S.screen = 'card'; return render(); }
+    if (actName === 'card') { S.screen = 'card'; return render(); }
+    if (actName === 'start') {
+      if (S.view && S.view.missionId === S.missionId && S.view.status !== 'deployed' && S.view.difficulty.id === wantDiff()) { S.screen = 'pipe'; return render(); }
+      S.screen = 'iface'; return render();
+    }
+    if (actName === 'replay') { S.view = null; S.screen = 'iface'; return render(); }
+    if (actName === 'hints') { S.progress.hints = !S.progress.hints; saveProgress(); return render(); }
+    if (actName === 'select') { S.selected = id || null; S.gate = false; S.last = null; return render(); }
+    if (actName === 'closegate' || actName === 'closesheet') { S.gate = false; S.selected = null; return render(); }
+    if (actName === 'interact') { if (W3) W3.interact(); return; }
+    if (actName === 'mapview') { if (W3) { S.viewName = W3.cycleView(); render(); } return; }
+    if (actName === 'zoomin' || actName === 'zoomout') { if (W3) W3.zoom(actName === 'zoomin' ? 0.8 : 1.25); return; }
+    if (actName === 'diff') { if (Sim.DIFFICULTIES[id]) { S.progress.difficulty = id; saveProgress(); } return render(); }
+    if (actName === 'flat') { S.flat = !S.flat; S.selected = null; S.gate = false; return render(); }
+    if (actName === 'tool') return send({ type: 'tool', faultId: S.selected, toolId: id });
+    if (actName === 'repair') return send({ type: 'repair', faultId: S.selected, repairId: id });
+    if (actName === 'review') return send({ type: 'review', faultId: S.selected, option: Number(id) });
+    if (actName === 'rerun' || actName === 'evaluate' || actName === 'deploy' || actName === 'continue') return send({ type: actName });
+  }
+
+  app.addEventListener('click', function (e) {
+    var el = e.target.closest ? e.target.closest('[data-act]') : null;
+    if (el && !el.disabled) handle(el.getAttribute('data-act'), el.getAttribute('data-id'));
+  });
+  app.addEventListener('keydown', function (e) {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('hit')) {
+      e.preventDefault(); handle('select', e.target.getAttribute('data-id'));
+    }
+  });
+  window.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && S.screen === 'pipe' && (S.selected || S.gate)) { e.preventDefault(); handle('closesheet'); }
+  });
+  app.addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (S.busy) return;
+    S.busy = true;
+    startGame(S.missionId).then(function () { S.busy = false; S.selected = null; S.gate = false; S.prompt = ''; S.screen = 'pipe'; render(); });
+  });
+
+  window.PipelineRescue = { world: function () { return W3; }, state: function () { return S; } }; // for checks
+  render();
+  detect().then(render);
+})();
+</script>

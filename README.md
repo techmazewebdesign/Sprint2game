@@ -1,0 +1,54 @@
+# AI Pipeline Rescue (stage 1: first playable)
+
+A learning game built from the Sprint 2 material. A question enters the pipeline and
+flows through it as a current. Every station is a step from the roadmap and every fault
+is a keyword going wrong. Find the leak and the leftover, pick the right tool, fix the
+cause, prove it, and open the deploy gate. There are no app scenarios.
+
+Stage 1 contains: the practice pipe, Level 2 "Restore the source" (RAG: chunking and
+stale data), level cards, the deploy gate, the post-mortem and a small field notebook.
+Solo only. Team play and Levels 1, 3, 4 and 5 come in later stages.
+
+## The 3D world
+
+The play screen is a real 3D environment (Three.js r128, bundled in client/vendor):
+glass pipes with blue and gold rings, curved elbows, hub junctions, walkways inside the
+pipes, three floors, a ladder, a lift, moving water, a spraying leak, a leftover lump,
+valves and a deploy gate. Each level's shape is data (`layout` in data/missions.js).
+
+- Move: W A S D or arrow keys; on a touch screen, the stick. Drag to turn the camera (Q and R also turn it).
+- Use a ladder, the lift, a fault or the gate: E, Space, or the yellow button.
+- Inside a tunnel the camera closes in and lines up with the pipe; opening a fault moves it to a close-up.
+- "View" button or M: follow, high (looking down from above the pipes) and map. Scroll or + and − to zoom. Anything solid between the camera and the engineer turns see-through.
+- Difficulty is chosen on the level card: Junior, Mid, Senior, Incident. It changes what mistakes cost and how much the game points out, never the content.
+- If WebGL is not available the game falls back to the flat pipe view; "Use the flat view instead" switches by hand.
+
+client/nav.js holds the walkable network and collision. tests/nav.test.js walks every
+connection of every level from the entrance to the gate and back.
+
+## Run it
+
+Needs Node.js 18 or newer. No install step, no dependencies, no network.
+
+    npm start        # then open http://localhost:4173
+    npm test         # engine and server tests
+    npm run bundle   # builds dist/pipeline-rescue.html, a single-file offline solo version
+
+If the server is not running, the page says "Offline solo mode" and runs the same
+rules in the browser.
+
+## Layout
+
+    engine/sim.js      rules: pipeline model, faults, actions, checklist, replay (shared by server and browser)
+    data/missions.js   missions, faults, evidence, repairs, review questions, manual cards (content, validated at startup)
+    server/server.js   authoritative local server, HTTP API v1, saved games, append-only event log (var/)
+    client/            the page: game.js (screens), world3d.js (3D world), nav.js (walkable network and collision)
+    tests/             acceptance checks for stage 1
+
+## Rules in force (rule set 0.1.0)
+
+- The server decides; the browser only draws and asks.
+- Every message is validated; an invalid one changes nothing.
+- An action carries an id and is applied once, however often it is sent.
+- Bounded: 4 KB bodies, 30 requests a second, 5 s timeouts, 500 actions a game, 200 saved games.
+- The same seed gives the same game, and a game replays from its log to the same state.
