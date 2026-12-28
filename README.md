@@ -5,7 +5,7 @@ flows through it as a current. Every station is a step from the roadmap and ever
 is a keyword going wrong. Find the leak and the leftover, pick the right tool, fix the
 cause, prove it, and open the deploy gate. There are no app scenarios.
 
-Includes the practice pipe and all five numbered levels: LangChain chains, RAG foundations, RAG integration, RAG evaluation, and function calling. Pick from 29 authored training questions, repair faults, answer reviews, rerun and evaluate. Progress is saved locally. Solo only; the simulation does not call real AI services or tools. Touch controls and a flat-view fallback are available.
+Includes the practice pipe and all five numbered levels: LangChain chains, RAG foundations, RAG integration, RAG evaluation, and function calling. Pick from 90 authored training questions, repair faults, answer reviews, rerun and evaluate. The Question Library includes searchable model answers, random missions, a randomized exam with missed-question retries, and per-question progress saved locally. Custom missions use a learner-supplied reference answer, not live AI generation. The questions are practice content, not an official exam bank. Solo only; the simulation does not call real AI services or tools. Touch controls and a flat-view fallback are available.
 
 ## The 3D world
 

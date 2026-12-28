@@ -4,17 +4,17 @@
   'use strict';
   var Sim = window.PipelineSim, Missions = window.PipelineMissions;
   var app = document.getElementById('app');
-  var S = { screen: 'home', online: false, missionId: null, gameId: null, local: null, view: null, selected: null, last: null, busy: false, questionIndex: 0, progress: loadProgress() };
+  var S = { screen: 'home', online: false, missionId: null, gameId: null, local: null, view: null, selected: null, last: null, busy: false, questionIndex: 0, custom: null, academyLevel: 'all', search: '', exam: null, progress: loadProgress() };
 
   function loadProgress() {
-    var p = { stars: {}, keywords: [], coins: 0, hints: true, difficulty: 'junior' };
-    try { var raw = localStorage.getItem('pipeline-rescue'); if (raw) { var j = JSON.parse(raw); if (j && typeof j === 'object') { p.stars = j.stars || {}; p.keywords = j.keywords || []; p.coins = j.coins || 0; p.hints = j.hints !== false; if (Sim.DIFFICULTIES[j.difficulty]) p.difficulty = j.difficulty; } } } catch (e) {}
+    var p = { stars: {}, keywords: [], coins: 0, questions: {}, exams: {}, hints: true, difficulty: 'junior' };
+    try { var raw = localStorage.getItem('pipeline-rescue'); if (raw) { var j = JSON.parse(raw); if (j && typeof j === 'object') { p.stars = j.stars || {}; p.keywords = j.keywords || []; p.coins = j.coins || 0; p.questions = j.questions || {}; p.exams = j.exams || {}; p.hints = j.hints !== false; if (Sim.DIFFICULTIES[j.difficulty]) p.difficulty = j.difficulty; } } } catch (e) {}
     return p;
   }
   function saveProgress() { try { localStorage.setItem('pipeline-rescue', JSON.stringify(S.progress)); } catch (e) {} }
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function uid() { return 'a' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36); }
-  function mission() { var m = Missions.byId(S.missionId); return m ? Missions.withQuestion(m, S.questionIndex || 0) : null; }
+  function mission() { var m = Missions.byId(S.missionId); return m ? (S.custom ? Missions.customMission(m, S.custom.question, S.custom.answer) : Missions.withQuestion(m, S.questionIndex || 0)) : null; }
   function wantDiff() { var m = mission(); return m && m.guided ? 'junior' : S.progress.difficulty; }
   function hintsOn(m, v) { return !!v.coach && (m.guided || S.progress.hints); }
 
@@ -36,7 +36,7 @@
   }
   function startGame(id) {
     S.missionId = id; S.selected = null; S.last = null; S.gameId = null; S.local = null;
-    if (!S.online || S.questionIndex) { S.online = false; startLocal(id); return Promise.resolve(); }
+    if (!S.online || S.questionIndex || S.custom) { S.online = false; startLocal(id); return Promise.resolve(); }
     return call('POST', 'api/games', { missionId: id, difficulty: wantDiff() }).then(function (j) {
       if (!j || !j.view) throw new Error('no view');
       S.gameId = j.gameId; S.view = j.view;
@@ -142,13 +142,39 @@
   }
   function starText(n) { return n ? '\u2605'.repeat(n) + '\u2606'.repeat(3 - n) : '\u2606\u2606\u2606'; }
 
+  function academyBank() { return Missions.bank(); }
+  function shuffle(xs) { var a=xs.slice(); for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),v=a[i];a[i]=a[j];a[j]=v;}return a; }
+  function filteredBank() { return academyBank().filter(function(q){return (S.academyLevel==='all'||q.missionId===S.academyLevel)&&(!S.search||(q.question+' '+q.answer).toLowerCase().indexOf(S.search.toLowerCase())>=0);}); }
+  function played(q) {return !!S.progress.questions[q.id];}
+  function startQuestion(q) { if(!q||S.busy)return; S.missionId=q.missionId; S.questionIndex=q.index; S.custom=null; S.view=null; S.selected=null; S.gate=false; S.screen='iface'; render(); }
+  function progressText() {var bank=academyBank(),playedCount=bank.filter(played).length,mastered=bank.filter(function(q){return S.progress.exams[q.id]===true;}).length;return playedCount+' / '+bank.length+' missions completed · '+mastered+' / '+bank.length+' exam answers correct';}
+  function academy() {
+    var bank=filteredBank(), all=academyBank();
+    var h=header()+'<section class="panel stack"><p class="eyebrow">Sprint 2 Academy</p><h1>Question library</h1><p class="lede">'+esc(progressText())+'</p><progress max="'+all.length+'" value="'+all.filter(played).length+'" aria-label="Missions completed"></progress><p>Choose any question for a 3D repair mission, or reveal its model answer. All questions are authored practice, not official examiner questions.</p>'+
+      '<div class="row"><button class="btn primary" data-act="exam-start">Exam mode: all filtered questions</button><button class="btn" data-act="random-question">Random mission</button><button class="btn" data-act="home">Back to levels</button></div>'+
+      '<form class="academy-filter stack" data-form="filter"><label for="academy-level">Topic</label><select id="academy-level" name="level"><option value="all">All topics</option>'+Missions.list.map(function(m){return '<option value="'+esc(m.id)+'"'+(S.academyLevel===m.id?' selected':'')+'>'+esc(m.scenario)+'</option>';}).join('')+'</select><label for="academy-search">Search questions and answers</label><input id="academy-search" name="search" value="'+esc(S.search)+'" maxlength="160" placeholder="e.g. context recall"><button type="submit" class="btn">Apply filter</button></form><p aria-live="polite">'+bank.length+' matching questions</p></section>';
+    if(!bank.length)return h+'<p class="panel">No questions match. Change or clear your filter.</p>';
+    return h+'<section class="academy-cards">'+bank.map(function(q){return '<article class="panel stack academy-card"><p class="eyebrow">'+esc(q.level)+'</p><h3>'+esc(q.question)+'</h3><div class="row"><button class="btn primary" data-act="question" data-id="'+esc(q.id)+'">Play in 3D</button>'+(played(q)?'<span class="tag good">Mission complete</span>':'')+(S.progress.exams[q.id]===true?'<span class="tag good">Exam correct</span>':'')+'</div><details><summary>Show answer</summary><p class="say good">'+esc(q.answer)+'</p></details></article>';}).join('')+'</section>';
+  }
+  function examOptions(q) {
+    var others=shuffle(academyBank().filter(function(o){return o.missionId===q.missionId&&o.id!==q.id&&o.answer!==q.answer;}));
+    var distinct=[];others.forEach(function(o){if(distinct.indexOf(o.answer)<0)distinct.push(o.answer);});
+    return shuffle([q.answer].concat(distinct.slice(0,3)));
+  }
+  function exam() {
+    var x=S.exam, total=x.items.length, q=x.items[x.index];
+    var h=header()+'<section class="panel stack"><p class="eyebrow">Sprint 2 Academy · Exam mode</p>';
+    if(!q){return h+'<h1>Exam complete</h1><h2>'+x.correct+' / '+total+' correct ('+Math.round(x.correct/total*100)+'%)</h2><p>Review missed questions or play them in the pipeline.</p><div class="row"><button class="btn primary" data-act="academy">Question library</button>'+(x.missed.length?'<button class="btn" data-act="exam-retry">Retry missed ('+x.missed.length+')</button>':'')+'<button class="btn" data-act="home">Back to levels</button></div></section>'+x.missed.map(function(q){return '<article class="panel stack"><h3>'+esc(q.question)+'</h3><p class="say good">'+esc(q.answer)+'</p><button class="btn" data-act="question" data-id="'+esc(q.id)+'">Play in 3D</button></article>';}).join('');}
+    return h+'<p>Question '+(x.index+1)+' / '+total+' · '+x.correct+' correct</p><progress max="'+total+'" value="'+x.index+'" aria-label="Exam progress"></progress><p class="eyebrow">'+esc(q.level)+'</p><h1 class="exam-title">'+esc(q.question)+'</h1><div class="stack">'+x.options.map(function(a,i){return '<button class="btn wide'+(x.choice!==null&&a===q.answer?' correct-option':'')+'" data-act="exam-answer" data-id="'+i+'"'+(x.choice!==null?' disabled':'')+'>'+esc(a)+'</button>';}).join('')+'</div>'+(x.choice!==null?'<div role="status" class="say '+(x.options[x.choice]===q.answer?'good':'bad')+'"><b>'+(x.options[x.choice]===q.answer?'Correct!':'Not quite.')+'</b> '+esc(q.answer)+'</div><button class="btn primary" data-act="exam-next">'+(x.index+1===total?'See results':'Next question')+'</button>':'')+'<button class="btn" data-act="academy">End exam and return to library</button></section>';
+  }
+  function startExam(items) {if(!items.length)return;S.exam={items:shuffle(items),index:0,correct:0,missed:[],choice:null,options:[]};S.exam.options=examOptions(S.exam.items[0]);S.screen='exam';render();}
   function home() {
     var demo = Missions.byId('rag-restore-source');
     var h = header() + '<section class="stack"><p class="eyebrow">A learning game built from the Sprint 2 material</p><h1>Clear the pipeline before deploy</h1>' +
       '<p class="lede">A question enters the pipeline and flows through it as a current. Every station is a step from the Sprint 2 roadmap. Somewhere the pipe is cracked or blocked. Follow the flow, pick the right tool, fix the cause, and the deploy gate opens. No winners, no losers: the team ships together.</p>' +
       '<div class="row"><button class="btn primary" data-act="open" data-id="practice-pipe">How the game works<small>A one-minute practice pipe</small></button>' +
       '<button class="btn" data-act="open" data-id="rag-restore-source">Play Level 2<small>RAG: restore the source</small></button>' +
-      '<button class="btn" data-act="notebook">Field notebook<small>' + S.progress.keywords.length + ' keywords collected</small></button></div></section>';
+      '<button class="btn primary" data-act="academy">Question library &amp; exam<small>'+academyBank().length+' questions · '+esc(progressText())+'</small></button><button class="btn" data-act="notebook">Field notebook<small>' + S.progress.keywords.length + ' keywords collected</small></button></div></section>';
     h += '<div class="scene" aria-hidden="true">' + pipeSvg(demo, Sim.view(demo, Sim.createGame(demo, 'preview')), false) + '</div>';
     h += '<section class="stack"><h2>Levels</h2><div class="missions">';
     Missions.list.forEach(function (m) {
@@ -175,9 +201,10 @@
 
   function iface() {
     var m = mission();
+    var base=Missions.byId(S.missionId);
     return header() + '<section class="panel stack"><p class="eyebrow">The entrance \u00b7 ' + esc(m.scenario) + '</p><h1>The question enters here</h1>' +
       '<p class="lede">' + esc(m.ticket) + '</p><form class="iface" data-form="send"><label for="req">Question</label>' +
-      '<select id="req" name="question">' + Missions.questionList(Missions.byId(S.missionId)).map(function(q,i){return '<option value="'+i+'"'+(i===S.questionIndex?' selected':'')+'>'+esc(q.text)+'</option>';}).join('') + '</select><p class="lede">Choose an authored training question. Each question uses the same repair mission and a different regression test.</p><div class="row"><button class="btn primary" type="submit">Send the question and follow it in</button></div></form></section>';
+      '<select id="req" name="question">' + Missions.questionList(base).map(function(q,i){return '<option value="'+i+'"'+(!S.custom&&i===S.questionIndex?' selected':'')+'>'+esc(q.text)+'</option>';}).join('') + '<option value="custom"'+(S.custom?' selected':'')+'>Write your own question…</option></select><div class="stack" id="custom-fields"'+(S.custom?'':' hidden')+'><label for="own-question">Your question</label><input id="own-question" maxlength="240" value="'+esc(S.custom?S.custom.question:'')+'" placeholder="Type a question"><label for="own-answer">Your reference answer</label><textarea id="own-answer" maxlength="1000" rows="4" placeholder="Type the answer from your notes">'+esc(S.custom?S.custom.answer:'')+'</textarea><p class="lede">Offline custom mode uses the answer you supply; it never invents or verifies new facts.</p></div><p class="lede">Choose any authored training question or write your own. The level’s repair scenario stays the same.</p><div class="row"><button class="btn primary" type="submit">Send the question and follow it in</button><button type="button" class="btn" data-act="academy">All questions</button><button type="button" class="btn" data-act="card">Back</button></div></form></section>';
   }
 
   function faultPanel(f) {
@@ -269,7 +296,7 @@
     h += '</section>';
     var got = v.keywords.filter(function (k) { return k.collected; });
     if (v.keywords.length) h += '<section class="panel stack"><h2>Keywords you met</h2><p>' + got.length + ' of ' + v.keywords.length + ' in this level: ' + esc(got.map(function (k) { return k.label; }).join(', ') || 'none yet') + '.</p></section>';
-    return h + '<div class="row"><button class="btn primary" data-act="home">Back to the levels</button>' + (Missions.list[Missions.list.indexOf(Missions.byId(m.id))+1] ? '<button class="btn primary" data-act="open" data-id="'+Missions.list[Missions.list.indexOf(Missions.byId(m.id))+1].id+'">Next level</button>':'') + '<button class="btn" data-act="replay">Play it again</button><button class="btn" data-act="notebook">Field notebook</button></div>';
+    return h + '<div class="row"><button class="btn primary" data-act="home">Back to the levels</button>' + (Missions.list[Missions.list.indexOf(Missions.byId(m.id))+1] ? '<button class="btn primary" data-act="open" data-id="'+Missions.list[Missions.list.indexOf(Missions.byId(m.id))+1].id+'">Next level</button>':'') + '<button class="btn primary" data-act="next-question">Next question</button><button class="btn" data-act="replay">Change question / replay</button><button class="btn" data-act="academy">Question library</button><button class="btn" data-act="notebook">Field notebook</button></div>';
   }
 
   function notebook() {
@@ -353,7 +380,7 @@
     if (S.screen === 'pipe' && can3d()) return render3d();
     if (W3) { W3.dispose(); W3 = null; }
     document.body.classList.remove('playing');
-    var fn = { home: home, card: card, iface: iface, pipe: pipe, done: done, notebook: notebook }[S.screen] || home;
+    var fn = { home: home, card: card, iface: iface, pipe: pipe, done: done, notebook: notebook, academy: academy, exam: exam }[S.screen] || home;
     app.innerHTML = fn();
   }
 
@@ -376,7 +403,7 @@
       harvest();
       if (S.view.status === 'deployed') {
         S.progress.stars[S.missionId] = Math.max(S.progress.stars[S.missionId] || 0, S.view.stars);
-        S.progress.coins += S.view.coins; saveProgress();
+        S.progress.coins += S.view.coins; if(!S.custom){var q=academyBank().find(function(q){return q.missionId===S.missionId&&q.index===S.questionIndex;});if(q)S.progress.questions[q.id]=true;} saveProgress();
         if (W3) { // let the gate open in the world before the post-mortem
           S.selected = null; S.gate = false; render();
           return setTimeout(function () { if (S.screen === 'pipe' && S.view && S.view.status === 'deployed') { S.screen = 'done'; render(); } }, 2600);
@@ -389,9 +416,17 @@
   }
 
   function handle(actName, id) {
+    if (actName === 'academy') { if(S.busy)return; S.screen='academy';return render(); }
+    if (actName === 'question') return startQuestion(academyBank().find(function(q){return q.id===id;}));
+    if (actName === 'random-question') {var pool=filteredBank();return startQuestion(shuffle(pool.filter(function(q){return !played(q);}))[0]||shuffle(pool)[0]);}
+    if (actName === 'next-question') {var bank=academyBank(),i=bank.findIndex(function(q){return q.missionId===S.missionId&&q.index===S.questionIndex;});return startQuestion(bank[(i+1)%bank.length]);}
+    if (actName === 'exam-start') return startExam(filteredBank());
+    if (actName === 'exam-retry') return startExam(S.exam.missed);
+    if (actName === 'exam-answer' && S.screen==='exam' && S.exam.choice===null) {var x=S.exam,n=Number(id),q=x.items[x.index];if(!q||!Number.isInteger(n)||n<0||n>=x.options.length)return;x.choice=n;var correct=x.options[n]===q.answer;if(correct)x.correct++;else x.missed.push(q);S.progress.exams[q.id]=correct;saveProgress();return render();}
+    if (actName === 'exam-next' && S.screen==='exam' && S.exam.choice!==null) {var x=S.exam;x.index++;x.choice=null;if(x.items[x.index])x.options=examOptions(x.items[x.index]);return render();}
     if (actName === 'home') { if (S.busy) return; S.screen = 'home'; return render(); }
     if (actName === 'notebook') { S.screen = 'notebook'; return render(); }
-    if (actName === 'open' && Missions.byId(id)) { S.questionIndex = 0; S.view = null; S.selected = null; S.gate = false; S.missionId = id; S.screen = 'card'; return render(); }
+    if (actName === 'open' && Missions.byId(id)) { S.questionIndex = 0; S.custom=null; S.view = null; S.selected = null; S.gate = false; S.missionId = id; S.screen = 'card'; return render(); }
     if (actName === 'card') { S.screen = 'card'; return render(); }
     if (actName === 'start') {
       if (S.view && S.view.missionId === S.missionId && S.view.status !== 'deployed' && S.view.difficulty.id === wantDiff()) { S.screen = 'pipe'; return render(); }
@@ -425,10 +460,14 @@
   window.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && S.screen === 'pipe' && (S.selected || S.gate)) { e.preventDefault(); handle('closesheet'); }
   });
+  app.addEventListener('change',function(e){if(e.target.id==='req'){var f=document.getElementById('custom-fields'),active=e.target.value==='custom';f.hidden=!active;document.getElementById('own-question').required=active;document.getElementById('own-answer').required=active;}});
   app.addEventListener('submit', function (e) {
     e.preventDefault();
+    if(S.screen==='academy'&&e.target.getAttribute('data-form')==='filter'){S.academyLevel=document.getElementById('academy-level').value;S.search=document.getElementById('academy-search').value.trim();return render();}
     if (S.busy || S.screen !== 'iface' || e.target.getAttribute('data-form') !== 'send') return;
-    S.questionIndex = Number(document.getElementById('req').value) || 0;
+    var selectedValue=document.getElementById('req').value;
+    if(selectedValue==='custom'){var q=document.getElementById('own-question').value.trim(),a=document.getElementById('own-answer').value.trim();if(!q||!a){document.getElementById(!q?'own-question':'own-answer').focus();return;}S.custom={question:q,answer:a};S.questionIndex=0;}
+    else {S.custom=null;S.questionIndex=Number(selectedValue)||0;}
     S.busy = true;
     startGame(S.missionId).then(function () { S.busy = false; S.selected = null; S.gate = false; S.prompt = ''; S.screen = 'pipe'; render(); });
   });

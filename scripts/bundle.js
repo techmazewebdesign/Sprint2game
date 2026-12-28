@@ -23,7 +23,7 @@ console.log('Wrote dist/pipeline-rescue.html (' + out.length + ' bytes)');
 
 /* docs/: the same game as a complete static site (GitHub Pages, or any web folder). No server needed. */
 const page = '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n' +
-  '<meta name="description" content="A 3D learning game built from Sprint 2 material: walk through 3D glass pipes, repair five AI pipeline levels, practice 29 training questions, and open the deploy gate.">\n' +
+  '<meta name="description" content="A 3D learning game built from Sprint 2 material: walk through 3D glass pipes, repair five AI pipeline levels, practice 90 training questions, and open the deploy gate.">\n' +
   out.split('\n').filter((l) => !l.startsWith('<meta name="claude:')).join('\n')
     .replace('<div id="app"></div>', '</head>\n<body>\n<div id="app"></div>')
     .replace('https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js', 'vendor/three.min.js') + '\n</body>\n</html>\n';

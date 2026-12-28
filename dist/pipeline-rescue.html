@@ -116,6 +116,20 @@ table.rows th, table.rows td { text-align: left; padding: 4px 8px; border-bottom
 .iface select { min-height: 50px; width:100%; padding: 10px 12px; border:3px solid var(--line); border-radius:8px; background:white; color:#150a2b; font:500 16px var(--text); }
 .quick-actions { gap:8px; } .quick-actions .btn { flex:1 1 165px; } .sheet { overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
 @media (max-width: 700px) { .hud .btn { min-height:44px; } .playing .stage { min-height:320px; height: min(64vh, 550px); height: min(64dvh, 550px); } .joy { width:92px;height:92px;left:10px;bottom:10px; } .act { right:10px; bottom:10px; } .quick-actions .btn { flex:1 1 100%; } .sheet { max-height:92%; } .rows td,.rows th { overflow-wrap:anywhere; } }
+
+
+/* Sprint Academy: compact controls that also fit narrow touch screens. */
+[hidden] { display:none !important; }
+.academy-cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr)); gap:16px; }
+.academy-card h3 { font-family:var(--text); font-weight:600; line-height:1.4; letter-spacing:0; overflow-wrap:anywhere; }
+.academy-card summary { cursor:pointer; padding:10px 0; color:var(--cyan); }
+.academy-card details p { margin-top:8px; overflow-wrap:anywhere; }
+.academy-filter { max-width:560px; }
+.academy-filter input,.academy-filter select,.iface textarea { width:100%; min-height:50px; border:3px solid var(--line); border-radius:8px; padding:10px 12px; background:white; color:#150a2b; font:500 16px var(--text); }
+.iface textarea { resize:vertical; }
+.exam-title { font-family:var(--text); font-weight:700; font-size:clamp(1.35rem,4vw,2.4rem); text-shadow:none; line-height:1.3; letter-spacing:0; color:var(--ink); }
+.correct-option,.correct-option:disabled { background:var(--acid); color:var(--line); opacity:1; }
+progress { width:100%; height:16px; accent-color:var(--acid); }
 </style>
 <div id="app"></div>
 <script>
@@ -1115,14 +1129,350 @@ table.rows th, table.rows td { text-align: left; padding: 4px 8px; border-bottom
     result.requestText=q.text;
     result.ticket='Selected training question: '+q.text+' Repair this level’s faults, then prove the fix on different questions.';
     result.rerunText=others[0].text;result.rerunRequest=Object.assign({},others[0].request,{original:false});
-    result.evalCases=others.slice(1).map(function(o){return {label:o.text,request:Object.assign({},o.request,{original:false})};});
+    result.evalCases=others.slice(1,4).map(function(o){return {label:o.text,request:Object.assign({},o.request,{original:false})};});
     result.faults.forEach(function(f){if(f.patchEffect&&f.patchEffect.when==='topic')f.patchEffect.is=result.request.topic;});
     return result;
   }
   var list = [practice,makeLevel(curriculum[0]),rag,makeLevel(curriculum[1]),makeLevel(curriculum[2]),makeLevel(curriculum[3])];
+  // Academy questions are original author-written practice prompts, not official examiner questions.
+  var academyExtras = {
+  "chains-reconnect": [
+    [
+      "llm",
+      "What is a large language model?",
+      "A language model trained on large collections of text to predict tokens and generate responses."
+    ],
+    [
+      "temperature",
+      "What does temperature control?",
+      "Temperature affects the randomness of token sampling. Lower values generally make outputs more consistent, not necessarily correct."
+    ],
+    [
+      "system-prompt",
+      "What is a system prompt?",
+      "An instruction providing the assistant's role, priorities and output requirements; application checks still enforce policy."
+    ],
+    [
+      "context-window",
+      "What is a context window?",
+      "The amount of input and output tokens a model can process in one request."
+    ],
+    [
+      "lcel",
+      "What is LCEL?",
+      "LangChain Expression Language composes runnable components into pipelines, commonly using the pipe operator."
+    ],
+    [
+      "invoke",
+      "What is the difference between invoke, batch and stream?",
+      "Invoke processes one input, batch processes multiple inputs, and stream yields available output incrementally."
+    ],
+    [
+      "structured",
+      "Why use structured output?",
+      "It produces predictable fields for application code, enabling validation and reliable downstream processing."
+    ],
+    [
+      "state",
+      "What is the difference between chat history and model training?",
+      "Chat history is supplied as context for a request; it does not change model weights."
+    ],
+    [
+      "hallucination",
+      "What is an LLM hallucination?",
+      "An unsupported or false generated claim presented as if it were true."
+    ],
+    [
+      "determinism",
+      "Why use deterministic code for pricing?",
+      "Arithmetic and business rules can be tested exactly; the model should not invent prices or perform unverified calculations."
+    ]
+  ],
+  "rag-restore-source": [
+    [
+      "rag",
+      "What does RAG stand for and how does it work?",
+      "Retrieval-Augmented Generation retrieves relevant source material and adds it to the model context before generating an answer."
+    ],
+    [
+      "ingestion",
+      "What is data ingestion?",
+      "Loading, cleaning and preparing source documents for indexing and retrieval."
+    ],
+    [
+      "chunk",
+      "What is chunking?",
+      "Breaking documents into smaller pieces that can be indexed and retrieved independently."
+    ],
+    [
+      "fixed",
+      "What is fixed-size chunking?",
+      "Splitting text at fixed lengths, which is simple but may cut a meaningful sentence or section."
+    ],
+    [
+      "size",
+      "Why does chunk size matter?",
+      "Small chunks can lose context, while oversized chunks can include irrelevant material and consume more tokens."
+    ],
+    [
+      "recursive",
+      "What is recursive chunking?",
+      "Splitting first on natural boundaries such as paragraphs, then smaller boundaries until size limits are met."
+    ],
+    [
+      "vector-db",
+      "What is a vector database?",
+      "A database that stores vectors and their metadata and supports similarity search over them."
+    ],
+    [
+      "metadata",
+      "What is document metadata?",
+      "Information such as source, document ID, version or date stored alongside content to support filtering and citations."
+    ],
+    [
+      "cosine",
+      "What is cosine similarity?",
+      "A measure of vector direction similarity, often used to rank semantic matches."
+    ],
+    [
+      "index",
+      "What is indexing in RAG?",
+      "Storing searchable representations of documents or chunks so a retriever can find them efficiently."
+    ],
+    [
+      "clean",
+      "Why remove duplicate or obsolete records?",
+      "Duplicates can bias retrieval and outdated records can produce answers contradicted by current sources."
+    ],
+    [
+      "ground",
+      "What is grounding?",
+      "Supporting answer claims with applicable source evidence rather than relying only on model knowledge."
+    ],
+    [
+      "kb",
+      "What is a knowledge base?",
+      "A curated collection of approved sources from which the assistant retrieves information."
+    ],
+    [
+      "rag-training",
+      "How is RAG different from fine-tuning?",
+      "RAG supplies external evidence at inference time; fine-tuning changes model parameters through training."
+    ]
+  ],
+  "rag-route-repair": [
+    [
+      "retriever",
+      "What is a retriever?",
+      "A component that accepts a query and returns ranked candidate documents or chunks."
+    ],
+    [
+      "dense-sparse",
+      "How does dense retrieval differ from sparse retrieval?",
+      "Dense retrieval uses semantic vectors; sparse retrieval uses token or keyword features."
+    ],
+    [
+      "filter",
+      "Why apply metadata filters?",
+      "To narrow retrieval to appropriate sources, versions, topics or permitted records."
+    ],
+    [
+      "context",
+      "How is retrieved context given to the LLM?",
+      "The application formats relevant source snippets and identifiers into the model prompt alongside the question."
+    ],
+    [
+      "no-evidence",
+      "What should a RAG assistant do when evidence is missing?",
+      "State the limitation, ask for clarification or escalate rather than fabricate an answer."
+    ],
+    [
+      "multi-query",
+      "What is multi-query retrieval?",
+      "Generate several intent-preserving query variants, retrieve candidates for each and combine or deduplicate the results."
+    ],
+    [
+      "sql-vectors",
+      "How do SQL and vector retrieval complement each other?",
+      "SQL supports exact structured filters and calculations; vector search finds semantically similar unstructured content."
+    ],
+    [
+      "supabase",
+      "What is Supabase?",
+      "A backend platform built around PostgreSQL, with database, authentication and APIs; pgvector can support vector similarity search."
+    ],
+    [
+      "linden-rag",
+      "How can the Linden Table assistant use RAG?",
+      "Retrieve the relevant menu, room or policy evidence, then answer with the cited source and ask for missing details."
+    ],
+    [
+      "linden-access",
+      "How should an assistant check accessibility before suggesting a room?",
+      "Retrieve and verify room accessibility and capacity against the guest's requirements; do not assume an inaccessible room is suitable."
+    ]
+  ],
+  "eval-calibrate": [
+    [
+      "benchmark",
+      "What is a RAG benchmark?",
+      "A repeatable set of questions and expected evidence or answers used to compare retrieval and generation quality."
+    ],
+    [
+      "heldout",
+      "Why use unseen or held-out test questions?",
+      "They reveal whether a change generalizes beyond questions used during development or tuning."
+    ],
+    [
+      "regression",
+      "What is regression testing?",
+      "Re-running previously verified cases after changes to detect new failures."
+    ],
+    [
+      "top1",
+      "What does top-1 retrieval accuracy measure?",
+      "The fraction of test queries for which the first retrieved item meets the relevance criterion."
+    ],
+    [
+      "top3",
+      "What does top-3 hit rate measure?",
+      "The fraction of test queries with at least one relevant result among the first three retrieved items."
+    ],
+    [
+      "precision-example",
+      "Five retrieved chunks include three relevant chunks. What is simplified precision?",
+      "Three divided by five, or 60%, using the simple unordered relevant-items definition."
+    ],
+    [
+      "recall-example",
+      "Four required evidence items exist and three are retrieved. What is simplified recall?",
+      "Three divided by four, or 75%."
+    ],
+    [
+      "judge",
+      "What is an LLM-as-judge evaluation?",
+      "A model scores or classifies an output using a rubric; its results should be calibrated against verified examples."
+    ],
+    [
+      "faith-relevance",
+      "Can an answer be faithful but not relevant?",
+      "Yes. It may accurately reflect the source yet fail to answer the particular question."
+    ],
+    [
+      "eval-cost",
+      "What should an evaluation report track besides quality?",
+      "Latency, cost, error rates, test coverage, dataset versions and reproducible configuration."
+    ],
+    [
+      "ragas",
+      "What is RAGAS?",
+      "An evaluation framework for retrieval-augmented systems, including metrics for context and generated answers."
+    ],
+    [
+      "debug-eval",
+      "How do you diagnose a wrong RAG answer?",
+      "Inspect the retrieved evidence first, then the prompt and generation; isolate the failing stage and rerun tests."
+    ],
+    [
+      "patch-fix",
+      "What is the difference between a patch and a root-cause fix?",
+      "A patch masks a symptom for one case; a root-cause fix corrects the failing mechanism and is verified on other cases."
+    ]
+  ],
+  "tools-guardrails": [
+    [
+      "tool-schema",
+      "What is a tool schema?",
+      "A description of a tool's name, purpose and allowed argument structure that the application validates before execution."
+    ],
+    [
+      "autonomous",
+      "How does autonomous tool calling differ from deterministic routing?",
+      "In autonomous calling the model proposes which tool to use; deterministic routing follows predefined application rules. Both require validation."
+    ],
+    [
+      "langgraph-state",
+      "What is state in a LangGraph workflow?",
+      "The shared structured information passed between nodes and updated throughout the workflow."
+    ],
+    [
+      "nodes-edges",
+      "What are nodes and edges in LangGraph?",
+      "Nodes perform processing steps; edges determine which node executes next."
+    ],
+    [
+      "mcp-server",
+      "What is the role of an MCP server?",
+      "It exposes permitted tools, resources or prompts through the protocol to an authorized client."
+    ],
+    [
+      "validation",
+      "Where should application input validation happen?",
+      "Enforce it in the backend before storage or execution; frontend checks also improve usability."
+    ],
+    [
+      "sql",
+      "What is PostgreSQL?",
+      "An open-source relational database supporting SQL, constraints, transactions and optional extensions."
+    ],
+    [
+      "duplicate",
+      "How can duplicate email records be prevented?",
+      "Normalize addresses as appropriate and enforce a database uniqueness constraint, returning a clear validation response on conflict."
+    ],
+    [
+      "api",
+      "What is an API?",
+      "A defined interface through which software components send requests and receive responses."
+    ],
+    [
+      "post",
+      "How do GET and POST differ?",
+      "GET normally retrieves a resource, while POST submits data to create or process something."
+    ],
+    [
+      "linden-cost",
+      "How should a restaurant event assistant calculate a quote?",
+      "Retrieve verified menu prices and policy inputs, validate guest count, run deterministic arithmetic, and show the assumptions and result."
+    ],
+    [
+      "human",
+      "When should a restaurant assistant ask for human review?",
+      "When rules are ambiguous, required evidence is absent, or an exceptional request needs staff authorization."
+    ],
+    [
+      "guardrails-app",
+      "Where do guardrails belong in an AI application?",
+      "Input, retrieval, generation, tool execution and output boundaries; evaluate them with dedicated tests."
+    ],
+    [
+      "citation-guard",
+      "How should the assistant handle conflicting source documents?",
+      "Prefer the applicable verified current source, surface the conflict if unresolved and avoid inventing a policy."
+    ]
+  ]
+};
+  list.forEach(function(m){
+    (academyExtras[m.id] || []).forEach(function(q){
+      m.names[q[0]]=q[1];m.explanations[q[0]]=q[2];
+      m.questions.push({text:q[1],request:{topic:q[0],source:'notes',chunk:'whole',original:true}});
+    });
+  });
+  function bank(){
+    return list.reduce(function(all,m){return all.concat(questionList(m).map(function(q,i){
+      return {id:m.id+':'+q.request.topic,missionId:m.id,index:i,level:m.scenario,question:q.text,answer:m.explanations[q.request.topic]};
+    }));},[]);
+  }
+  function customMission(m,question,answer){
+    if(typeof question!=='string'||typeof answer!=='string'||!question.trim()||!answer.trim()||question.length>240||answer.length>1000)throw new Error('Provide a question and a reference answer within the length limits.');
+    var result=JSON.parse(JSON.stringify(m)),topic='personal-custom';
+    result.names[topic]=question.trim();result.explanations[topic]=answer.trim();
+    result.questions.push({text:question.trim(),request:{topic:topic,source:'notes',chunk:'whole',original:true}});
+    return withQuestion(result,result.questions.length-1);
+  }
   // Public level IDs remain stable, so existing saved stars are preserved.
   return {
-    list:list,questionList:questionList,withQuestion:withQuestion,
+    list:list,questionList:questionList,withQuestion:withQuestion,bank:bank,customMission:customMission,
     byId:function(id){return list.find(function(m){return m.id===id;})||null;},locked:[]
   };
 });
@@ -1758,17 +2108,17 @@ table.rows th, table.rows td { text-align: left; padding: 4px 8px; border-bottom
   'use strict';
   var Sim = window.PipelineSim, Missions = window.PipelineMissions;
   var app = document.getElementById('app');
-  var S = { screen: 'home', online: false, missionId: null, gameId: null, local: null, view: null, selected: null, last: null, busy: false, questionIndex: 0, progress: loadProgress() };
+  var S = { screen: 'home', online: false, missionId: null, gameId: null, local: null, view: null, selected: null, last: null, busy: false, questionIndex: 0, custom: null, academyLevel: 'all', search: '', exam: null, progress: loadProgress() };
 
   function loadProgress() {
-    var p = { stars: {}, keywords: [], coins: 0, hints: true, difficulty: 'junior' };
-    try { var raw = localStorage.getItem('pipeline-rescue'); if (raw) { var j = JSON.parse(raw); if (j && typeof j === 'object') { p.stars = j.stars || {}; p.keywords = j.keywords || []; p.coins = j.coins || 0; p.hints = j.hints !== false; if (Sim.DIFFICULTIES[j.difficulty]) p.difficulty = j.difficulty; } } } catch (e) {}
+    var p = { stars: {}, keywords: [], coins: 0, questions: {}, exams: {}, hints: true, difficulty: 'junior' };
+    try { var raw = localStorage.getItem('pipeline-rescue'); if (raw) { var j = JSON.parse(raw); if (j && typeof j === 'object') { p.stars = j.stars || {}; p.keywords = j.keywords || []; p.coins = j.coins || 0; p.questions = j.questions || {}; p.exams = j.exams || {}; p.hints = j.hints !== false; if (Sim.DIFFICULTIES[j.difficulty]) p.difficulty = j.difficulty; } } } catch (e) {}
     return p;
   }
   function saveProgress() { try { localStorage.setItem('pipeline-rescue', JSON.stringify(S.progress)); } catch (e) {} }
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function uid() { return 'a' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36); }
-  function mission() { var m = Missions.byId(S.missionId); return m ? Missions.withQuestion(m, S.questionIndex || 0) : null; }
+  function mission() { var m = Missions.byId(S.missionId); return m ? (S.custom ? Missions.customMission(m, S.custom.question, S.custom.answer) : Missions.withQuestion(m, S.questionIndex || 0)) : null; }
   function wantDiff() { var m = mission(); return m && m.guided ? 'junior' : S.progress.difficulty; }
   function hintsOn(m, v) { return !!v.coach && (m.guided || S.progress.hints); }
 
@@ -1790,7 +2140,7 @@ table.rows th, table.rows td { text-align: left; padding: 4px 8px; border-bottom
   }
   function startGame(id) {
     S.missionId = id; S.selected = null; S.last = null; S.gameId = null; S.local = null;
-    if (!S.online || S.questionIndex) { S.online = false; startLocal(id); return Promise.resolve(); }
+    if (!S.online || S.questionIndex || S.custom) { S.online = false; startLocal(id); return Promise.resolve(); }
     return call('POST', 'api/games', { missionId: id, difficulty: wantDiff() }).then(function (j) {
       if (!j || !j.view) throw new Error('no view');
       S.gameId = j.gameId; S.view = j.view;
@@ -1896,13 +2246,39 @@ table.rows th, table.rows td { text-align: left; padding: 4px 8px; border-bottom
   }
   function starText(n) { return n ? '\u2605'.repeat(n) + '\u2606'.repeat(3 - n) : '\u2606\u2606\u2606'; }
 
+  function academyBank() { return Missions.bank(); }
+  function shuffle(xs) { var a=xs.slice(); for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),v=a[i];a[i]=a[j];a[j]=v;}return a; }
+  function filteredBank() { return academyBank().filter(function(q){return (S.academyLevel==='all'||q.missionId===S.academyLevel)&&(!S.search||(q.question+' '+q.answer).toLowerCase().indexOf(S.search.toLowerCase())>=0);}); }
+  function played(q) {return !!S.progress.questions[q.id];}
+  function startQuestion(q) { if(!q||S.busy)return; S.missionId=q.missionId; S.questionIndex=q.index; S.custom=null; S.view=null; S.selected=null; S.gate=false; S.screen='iface'; render(); }
+  function progressText() {var bank=academyBank(),playedCount=bank.filter(played).length,mastered=bank.filter(function(q){return S.progress.exams[q.id]===true;}).length;return playedCount+' / '+bank.length+' missions completed · '+mastered+' / '+bank.length+' exam answers correct';}
+  function academy() {
+    var bank=filteredBank(), all=academyBank();
+    var h=header()+'<section class="panel stack"><p class="eyebrow">Sprint 2 Academy</p><h1>Question library</h1><p class="lede">'+esc(progressText())+'</p><progress max="'+all.length+'" value="'+all.filter(played).length+'" aria-label="Missions completed"></progress><p>Choose any question for a 3D repair mission, or reveal its model answer. All questions are authored practice, not official examiner questions.</p>'+
+      '<div class="row"><button class="btn primary" data-act="exam-start">Exam mode: all filtered questions</button><button class="btn" data-act="random-question">Random mission</button><button class="btn" data-act="home">Back to levels</button></div>'+
+      '<form class="academy-filter stack" data-form="filter"><label for="academy-level">Topic</label><select id="academy-level" name="level"><option value="all">All topics</option>'+Missions.list.map(function(m){return '<option value="'+esc(m.id)+'"'+(S.academyLevel===m.id?' selected':'')+'>'+esc(m.scenario)+'</option>';}).join('')+'</select><label for="academy-search">Search questions and answers</label><input id="academy-search" name="search" value="'+esc(S.search)+'" maxlength="160" placeholder="e.g. context recall"><button type="submit" class="btn">Apply filter</button></form><p aria-live="polite">'+bank.length+' matching questions</p></section>';
+    if(!bank.length)return h+'<p class="panel">No questions match. Change or clear your filter.</p>';
+    return h+'<section class="academy-cards">'+bank.map(function(q){return '<article class="panel stack academy-card"><p class="eyebrow">'+esc(q.level)+'</p><h3>'+esc(q.question)+'</h3><div class="row"><button class="btn primary" data-act="question" data-id="'+esc(q.id)+'">Play in 3D</button>'+(played(q)?'<span class="tag good">Mission complete</span>':'')+(S.progress.exams[q.id]===true?'<span class="tag good">Exam correct</span>':'')+'</div><details><summary>Show answer</summary><p class="say good">'+esc(q.answer)+'</p></details></article>';}).join('')+'</section>';
+  }
+  function examOptions(q) {
+    var others=shuffle(academyBank().filter(function(o){return o.missionId===q.missionId&&o.id!==q.id&&o.answer!==q.answer;}));
+    var distinct=[];others.forEach(function(o){if(distinct.indexOf(o.answer)<0)distinct.push(o.answer);});
+    return shuffle([q.answer].concat(distinct.slice(0,3)));
+  }
+  function exam() {
+    var x=S.exam, total=x.items.length, q=x.items[x.index];
+    var h=header()+'<section class="panel stack"><p class="eyebrow">Sprint 2 Academy · Exam mode</p>';
+    if(!q){return h+'<h1>Exam complete</h1><h2>'+x.correct+' / '+total+' correct ('+Math.round(x.correct/total*100)+'%)</h2><p>Review missed questions or play them in the pipeline.</p><div class="row"><button class="btn primary" data-act="academy">Question library</button>'+(x.missed.length?'<button class="btn" data-act="exam-retry">Retry missed ('+x.missed.length+')</button>':'')+'<button class="btn" data-act="home">Back to levels</button></div></section>'+x.missed.map(function(q){return '<article class="panel stack"><h3>'+esc(q.question)+'</h3><p class="say good">'+esc(q.answer)+'</p><button class="btn" data-act="question" data-id="'+esc(q.id)+'">Play in 3D</button></article>';}).join('');}
+    return h+'<p>Question '+(x.index+1)+' / '+total+' · '+x.correct+' correct</p><progress max="'+total+'" value="'+x.index+'" aria-label="Exam progress"></progress><p class="eyebrow">'+esc(q.level)+'</p><h1 class="exam-title">'+esc(q.question)+'</h1><div class="stack">'+x.options.map(function(a,i){return '<button class="btn wide'+(x.choice!==null&&a===q.answer?' correct-option':'')+'" data-act="exam-answer" data-id="'+i+'"'+(x.choice!==null?' disabled':'')+'>'+esc(a)+'</button>';}).join('')+'</div>'+(x.choice!==null?'<div role="status" class="say '+(x.options[x.choice]===q.answer?'good':'bad')+'"><b>'+(x.options[x.choice]===q.answer?'Correct!':'Not quite.')+'</b> '+esc(q.answer)+'</div><button class="btn primary" data-act="exam-next">'+(x.index+1===total?'See results':'Next question')+'</button>':'')+'<button class="btn" data-act="academy">End exam and return to library</button></section>';
+  }
+  function startExam(items) {if(!items.length)return;S.exam={items:shuffle(items),index:0,correct:0,missed:[],choice:null,options:[]};S.exam.options=examOptions(S.exam.items[0]);S.screen='exam';render();}
   function home() {
     var demo = Missions.byId('rag-restore-source');
     var h = header() + '<section class="stack"><p class="eyebrow">A learning game built from the Sprint 2 material</p><h1>Clear the pipeline before deploy</h1>' +
       '<p class="lede">A question enters the pipeline and flows through it as a current. Every station is a step from the Sprint 2 roadmap. Somewhere the pipe is cracked or blocked. Follow the flow, pick the right tool, fix the cause, and the deploy gate opens. No winners, no losers: the team ships together.</p>' +
       '<div class="row"><button class="btn primary" data-act="open" data-id="practice-pipe">How the game works<small>A one-minute practice pipe</small></button>' +
       '<button class="btn" data-act="open" data-id="rag-restore-source">Play Level 2<small>RAG: restore the source</small></button>' +
-      '<button class="btn" data-act="notebook">Field notebook<small>' + S.progress.keywords.length + ' keywords collected</small></button></div></section>';
+      '<button class="btn primary" data-act="academy">Question library &amp; exam<small>'+academyBank().length+' questions · '+esc(progressText())+'</small></button><button class="btn" data-act="notebook">Field notebook<small>' + S.progress.keywords.length + ' keywords collected</small></button></div></section>';
     h += '<div class="scene" aria-hidden="true">' + pipeSvg(demo, Sim.view(demo, Sim.createGame(demo, 'preview')), false) + '</div>';
     h += '<section class="stack"><h2>Levels</h2><div class="missions">';
     Missions.list.forEach(function (m) {
@@ -1929,9 +2305,10 @@ table.rows th, table.rows td { text-align: left; padding: 4px 8px; border-bottom
 
   function iface() {
     var m = mission();
+    var base=Missions.byId(S.missionId);
     return header() + '<section class="panel stack"><p class="eyebrow">The entrance \u00b7 ' + esc(m.scenario) + '</p><h1>The question enters here</h1>' +
       '<p class="lede">' + esc(m.ticket) + '</p><form class="iface" data-form="send"><label for="req">Question</label>' +
-      '<select id="req" name="question">' + Missions.questionList(Missions.byId(S.missionId)).map(function(q,i){return '<option value="'+i+'"'+(i===S.questionIndex?' selected':'')+'>'+esc(q.text)+'</option>';}).join('') + '</select><p class="lede">Choose an authored training question. Each question uses the same repair mission and a different regression test.</p><div class="row"><button class="btn primary" type="submit">Send the question and follow it in</button></div></form></section>';
+      '<select id="req" name="question">' + Missions.questionList(base).map(function(q,i){return '<option value="'+i+'"'+(!S.custom&&i===S.questionIndex?' selected':'')+'>'+esc(q.text)+'</option>';}).join('') + '<option value="custom"'+(S.custom?' selected':'')+'>Write your own question…</option></select><div class="stack" id="custom-fields"'+(S.custom?'':' hidden')+'><label for="own-question">Your question</label><input id="own-question" maxlength="240" value="'+esc(S.custom?S.custom.question:'')+'" placeholder="Type a question"><label for="own-answer">Your reference answer</label><textarea id="own-answer" maxlength="1000" rows="4" placeholder="Type the answer from your notes">'+esc(S.custom?S.custom.answer:'')+'</textarea><p class="lede">Offline custom mode uses the answer you supply; it never invents or verifies new facts.</p></div><p class="lede">Choose any authored training question or write your own. The level’s repair scenario stays the same.</p><div class="row"><button class="btn primary" type="submit">Send the question and follow it in</button><button type="button" class="btn" data-act="academy">All questions</button><button type="button" class="btn" data-act="card">Back</button></div></form></section>';
   }
 
   function faultPanel(f) {
@@ -2023,7 +2400,7 @@ table.rows th, table.rows td { text-align: left; padding: 4px 8px; border-bottom
     h += '</section>';
     var got = v.keywords.filter(function (k) { return k.collected; });
     if (v.keywords.length) h += '<section class="panel stack"><h2>Keywords you met</h2><p>' + got.length + ' of ' + v.keywords.length + ' in this level: ' + esc(got.map(function (k) { return k.label; }).join(', ') || 'none yet') + '.</p></section>';
-    return h + '<div class="row"><button class="btn primary" data-act="home">Back to the levels</button>' + (Missions.list[Missions.list.indexOf(Missions.byId(m.id))+1] ? '<button class="btn primary" data-act="open" data-id="'+Missions.list[Missions.list.indexOf(Missions.byId(m.id))+1].id+'">Next level</button>':'') + '<button class="btn" data-act="replay">Play it again</button><button class="btn" data-act="notebook">Field notebook</button></div>';
+    return h + '<div class="row"><button class="btn primary" data-act="home">Back to the levels</button>' + (Missions.list[Missions.list.indexOf(Missions.byId(m.id))+1] ? '<button class="btn primary" data-act="open" data-id="'+Missions.list[Missions.list.indexOf(Missions.byId(m.id))+1].id+'">Next level</button>':'') + '<button class="btn primary" data-act="next-question">Next question</button><button class="btn" data-act="replay">Change question / replay</button><button class="btn" data-act="academy">Question library</button><button class="btn" data-act="notebook">Field notebook</button></div>';
   }
 
   function notebook() {
@@ -2107,7 +2484,7 @@ table.rows th, table.rows td { text-align: left; padding: 4px 8px; border-bottom
     if (S.screen === 'pipe' && can3d()) return render3d();
     if (W3) { W3.dispose(); W3 = null; }
     document.body.classList.remove('playing');
-    var fn = { home: home, card: card, iface: iface, pipe: pipe, done: done, notebook: notebook }[S.screen] || home;
+    var fn = { home: home, card: card, iface: iface, pipe: pipe, done: done, notebook: notebook, academy: academy, exam: exam }[S.screen] || home;
     app.innerHTML = fn();
   }
 
@@ -2130,7 +2507,7 @@ table.rows th, table.rows td { text-align: left; padding: 4px 8px; border-bottom
       harvest();
       if (S.view.status === 'deployed') {
         S.progress.stars[S.missionId] = Math.max(S.progress.stars[S.missionId] || 0, S.view.stars);
-        S.progress.coins += S.view.coins; saveProgress();
+        S.progress.coins += S.view.coins; if(!S.custom){var q=academyBank().find(function(q){return q.missionId===S.missionId&&q.index===S.questionIndex;});if(q)S.progress.questions[q.id]=true;} saveProgress();
         if (W3) { // let the gate open in the world before the post-mortem
           S.selected = null; S.gate = false; render();
           return setTimeout(function () { if (S.screen === 'pipe' && S.view && S.view.status === 'deployed') { S.screen = 'done'; render(); } }, 2600);
@@ -2143,9 +2520,17 @@ table.rows th, table.rows td { text-align: left; padding: 4px 8px; border-bottom
   }
 
   function handle(actName, id) {
+    if (actName === 'academy') { if(S.busy)return; S.screen='academy';return render(); }
+    if (actName === 'question') return startQuestion(academyBank().find(function(q){return q.id===id;}));
+    if (actName === 'random-question') {var pool=filteredBank();return startQuestion(shuffle(pool.filter(function(q){return !played(q);}))[0]||shuffle(pool)[0]);}
+    if (actName === 'next-question') {var bank=academyBank(),i=bank.findIndex(function(q){return q.missionId===S.missionId&&q.index===S.questionIndex;});return startQuestion(bank[(i+1)%bank.length]);}
+    if (actName === 'exam-start') return startExam(filteredBank());
+    if (actName === 'exam-retry') return startExam(S.exam.missed);
+    if (actName === 'exam-answer' && S.screen==='exam' && S.exam.choice===null) {var x=S.exam,n=Number(id),q=x.items[x.index];if(!q||!Number.isInteger(n)||n<0||n>=x.options.length)return;x.choice=n;var correct=x.options[n]===q.answer;if(correct)x.correct++;else x.missed.push(q);S.progress.exams[q.id]=correct;saveProgress();return render();}
+    if (actName === 'exam-next' && S.screen==='exam' && S.exam.choice!==null) {var x=S.exam;x.index++;x.choice=null;if(x.items[x.index])x.options=examOptions(x.items[x.index]);return render();}
     if (actName === 'home') { if (S.busy) return; S.screen = 'home'; return render(); }
     if (actName === 'notebook') { S.screen = 'notebook'; return render(); }
-    if (actName === 'open' && Missions.byId(id)) { S.questionIndex = 0; S.view = null; S.selected = null; S.gate = false; S.missionId = id; S.screen = 'card'; return render(); }
+    if (actName === 'open' && Missions.byId(id)) { S.questionIndex = 0; S.custom=null; S.view = null; S.selected = null; S.gate = false; S.missionId = id; S.screen = 'card'; return render(); }
     if (actName === 'card') { S.screen = 'card'; return render(); }
     if (actName === 'start') {
       if (S.view && S.view.missionId === S.missionId && S.view.status !== 'deployed' && S.view.difficulty.id === wantDiff()) { S.screen = 'pipe'; return render(); }
@@ -2179,10 +2564,14 @@ table.rows th, table.rows td { text-align: left; padding: 4px 8px; border-bottom
   window.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && S.screen === 'pipe' && (S.selected || S.gate)) { e.preventDefault(); handle('closesheet'); }
   });
+  app.addEventListener('change',function(e){if(e.target.id==='req'){var f=document.getElementById('custom-fields'),active=e.target.value==='custom';f.hidden=!active;document.getElementById('own-question').required=active;document.getElementById('own-answer').required=active;}});
   app.addEventListener('submit', function (e) {
     e.preventDefault();
+    if(S.screen==='academy'&&e.target.getAttribute('data-form')==='filter'){S.academyLevel=document.getElementById('academy-level').value;S.search=document.getElementById('academy-search').value.trim();return render();}
     if (S.busy || S.screen !== 'iface' || e.target.getAttribute('data-form') !== 'send') return;
-    S.questionIndex = Number(document.getElementById('req').value) || 0;
+    var selectedValue=document.getElementById('req').value;
+    if(selectedValue==='custom'){var q=document.getElementById('own-question').value.trim(),a=document.getElementById('own-answer').value.trim();if(!q||!a){document.getElementById(!q?'own-question':'own-answer').focus();return;}S.custom={question:q,answer:a};S.questionIndex=0;}
+    else {S.custom=null;S.questionIndex=Number(selectedValue)||0;}
     S.busy = true;
     startGame(S.missionId).then(function () { S.busy = false; S.selected = null; S.gate = false; S.prompt = ''; S.screen = 'pipe'; render(); });
   });

@@ -595,14 +595,350 @@
     result.requestText=q.text;
     result.ticket='Selected training question: '+q.text+' Repair this level’s faults, then prove the fix on different questions.';
     result.rerunText=others[0].text;result.rerunRequest=Object.assign({},others[0].request,{original:false});
-    result.evalCases=others.slice(1).map(function(o){return {label:o.text,request:Object.assign({},o.request,{original:false})};});
+    result.evalCases=others.slice(1,4).map(function(o){return {label:o.text,request:Object.assign({},o.request,{original:false})};});
     result.faults.forEach(function(f){if(f.patchEffect&&f.patchEffect.when==='topic')f.patchEffect.is=result.request.topic;});
     return result;
   }
   var list = [practice,makeLevel(curriculum[0]),rag,makeLevel(curriculum[1]),makeLevel(curriculum[2]),makeLevel(curriculum[3])];
+  // Academy questions are original author-written practice prompts, not official examiner questions.
+  var academyExtras = {
+  "chains-reconnect": [
+    [
+      "llm",
+      "What is a large language model?",
+      "A language model trained on large collections of text to predict tokens and generate responses."
+    ],
+    [
+      "temperature",
+      "What does temperature control?",
+      "Temperature affects the randomness of token sampling. Lower values generally make outputs more consistent, not necessarily correct."
+    ],
+    [
+      "system-prompt",
+      "What is a system prompt?",
+      "An instruction providing the assistant's role, priorities and output requirements; application checks still enforce policy."
+    ],
+    [
+      "context-window",
+      "What is a context window?",
+      "The amount of input and output tokens a model can process in one request."
+    ],
+    [
+      "lcel",
+      "What is LCEL?",
+      "LangChain Expression Language composes runnable components into pipelines, commonly using the pipe operator."
+    ],
+    [
+      "invoke",
+      "What is the difference between invoke, batch and stream?",
+      "Invoke processes one input, batch processes multiple inputs, and stream yields available output incrementally."
+    ],
+    [
+      "structured",
+      "Why use structured output?",
+      "It produces predictable fields for application code, enabling validation and reliable downstream processing."
+    ],
+    [
+      "state",
+      "What is the difference between chat history and model training?",
+      "Chat history is supplied as context for a request; it does not change model weights."
+    ],
+    [
+      "hallucination",
+      "What is an LLM hallucination?",
+      "An unsupported or false generated claim presented as if it were true."
+    ],
+    [
+      "determinism",
+      "Why use deterministic code for pricing?",
+      "Arithmetic and business rules can be tested exactly; the model should not invent prices or perform unverified calculations."
+    ]
+  ],
+  "rag-restore-source": [
+    [
+      "rag",
+      "What does RAG stand for and how does it work?",
+      "Retrieval-Augmented Generation retrieves relevant source material and adds it to the model context before generating an answer."
+    ],
+    [
+      "ingestion",
+      "What is data ingestion?",
+      "Loading, cleaning and preparing source documents for indexing and retrieval."
+    ],
+    [
+      "chunk",
+      "What is chunking?",
+      "Breaking documents into smaller pieces that can be indexed and retrieved independently."
+    ],
+    [
+      "fixed",
+      "What is fixed-size chunking?",
+      "Splitting text at fixed lengths, which is simple but may cut a meaningful sentence or section."
+    ],
+    [
+      "size",
+      "Why does chunk size matter?",
+      "Small chunks can lose context, while oversized chunks can include irrelevant material and consume more tokens."
+    ],
+    [
+      "recursive",
+      "What is recursive chunking?",
+      "Splitting first on natural boundaries such as paragraphs, then smaller boundaries until size limits are met."
+    ],
+    [
+      "vector-db",
+      "What is a vector database?",
+      "A database that stores vectors and their metadata and supports similarity search over them."
+    ],
+    [
+      "metadata",
+      "What is document metadata?",
+      "Information such as source, document ID, version or date stored alongside content to support filtering and citations."
+    ],
+    [
+      "cosine",
+      "What is cosine similarity?",
+      "A measure of vector direction similarity, often used to rank semantic matches."
+    ],
+    [
+      "index",
+      "What is indexing in RAG?",
+      "Storing searchable representations of documents or chunks so a retriever can find them efficiently."
+    ],
+    [
+      "clean",
+      "Why remove duplicate or obsolete records?",
+      "Duplicates can bias retrieval and outdated records can produce answers contradicted by current sources."
+    ],
+    [
+      "ground",
+      "What is grounding?",
+      "Supporting answer claims with applicable source evidence rather than relying only on model knowledge."
+    ],
+    [
+      "kb",
+      "What is a knowledge base?",
+      "A curated collection of approved sources from which the assistant retrieves information."
+    ],
+    [
+      "rag-training",
+      "How is RAG different from fine-tuning?",
+      "RAG supplies external evidence at inference time; fine-tuning changes model parameters through training."
+    ]
+  ],
+  "rag-route-repair": [
+    [
+      "retriever",
+      "What is a retriever?",
+      "A component that accepts a query and returns ranked candidate documents or chunks."
+    ],
+    [
+      "dense-sparse",
+      "How does dense retrieval differ from sparse retrieval?",
+      "Dense retrieval uses semantic vectors; sparse retrieval uses token or keyword features."
+    ],
+    [
+      "filter",
+      "Why apply metadata filters?",
+      "To narrow retrieval to appropriate sources, versions, topics or permitted records."
+    ],
+    [
+      "context",
+      "How is retrieved context given to the LLM?",
+      "The application formats relevant source snippets and identifiers into the model prompt alongside the question."
+    ],
+    [
+      "no-evidence",
+      "What should a RAG assistant do when evidence is missing?",
+      "State the limitation, ask for clarification or escalate rather than fabricate an answer."
+    ],
+    [
+      "multi-query",
+      "What is multi-query retrieval?",
+      "Generate several intent-preserving query variants, retrieve candidates for each and combine or deduplicate the results."
+    ],
+    [
+      "sql-vectors",
+      "How do SQL and vector retrieval complement each other?",
+      "SQL supports exact structured filters and calculations; vector search finds semantically similar unstructured content."
+    ],
+    [
+      "supabase",
+      "What is Supabase?",
+      "A backend platform built around PostgreSQL, with database, authentication and APIs; pgvector can support vector similarity search."
+    ],
+    [
+      "linden-rag",
+      "How can the Linden Table assistant use RAG?",
+      "Retrieve the relevant menu, room or policy evidence, then answer with the cited source and ask for missing details."
+    ],
+    [
+      "linden-access",
+      "How should an assistant check accessibility before suggesting a room?",
+      "Retrieve and verify room accessibility and capacity against the guest's requirements; do not assume an inaccessible room is suitable."
+    ]
+  ],
+  "eval-calibrate": [
+    [
+      "benchmark",
+      "What is a RAG benchmark?",
+      "A repeatable set of questions and expected evidence or answers used to compare retrieval and generation quality."
+    ],
+    [
+      "heldout",
+      "Why use unseen or held-out test questions?",
+      "They reveal whether a change generalizes beyond questions used during development or tuning."
+    ],
+    [
+      "regression",
+      "What is regression testing?",
+      "Re-running previously verified cases after changes to detect new failures."
+    ],
+    [
+      "top1",
+      "What does top-1 retrieval accuracy measure?",
+      "The fraction of test queries for which the first retrieved item meets the relevance criterion."
+    ],
+    [
+      "top3",
+      "What does top-3 hit rate measure?",
+      "The fraction of test queries with at least one relevant result among the first three retrieved items."
+    ],
+    [
+      "precision-example",
+      "Five retrieved chunks include three relevant chunks. What is simplified precision?",
+      "Three divided by five, or 60%, using the simple unordered relevant-items definition."
+    ],
+    [
+      "recall-example",
+      "Four required evidence items exist and three are retrieved. What is simplified recall?",
+      "Three divided by four, or 75%."
+    ],
+    [
+      "judge",
+      "What is an LLM-as-judge evaluation?",
+      "A model scores or classifies an output using a rubric; its results should be calibrated against verified examples."
+    ],
+    [
+      "faith-relevance",
+      "Can an answer be faithful but not relevant?",
+      "Yes. It may accurately reflect the source yet fail to answer the particular question."
+    ],
+    [
+      "eval-cost",
+      "What should an evaluation report track besides quality?",
+      "Latency, cost, error rates, test coverage, dataset versions and reproducible configuration."
+    ],
+    [
+      "ragas",
+      "What is RAGAS?",
+      "An evaluation framework for retrieval-augmented systems, including metrics for context and generated answers."
+    ],
+    [
+      "debug-eval",
+      "How do you diagnose a wrong RAG answer?",
+      "Inspect the retrieved evidence first, then the prompt and generation; isolate the failing stage and rerun tests."
+    ],
+    [
+      "patch-fix",
+      "What is the difference between a patch and a root-cause fix?",
+      "A patch masks a symptom for one case; a root-cause fix corrects the failing mechanism and is verified on other cases."
+    ]
+  ],
+  "tools-guardrails": [
+    [
+      "tool-schema",
+      "What is a tool schema?",
+      "A description of a tool's name, purpose and allowed argument structure that the application validates before execution."
+    ],
+    [
+      "autonomous",
+      "How does autonomous tool calling differ from deterministic routing?",
+      "In autonomous calling the model proposes which tool to use; deterministic routing follows predefined application rules. Both require validation."
+    ],
+    [
+      "langgraph-state",
+      "What is state in a LangGraph workflow?",
+      "The shared structured information passed between nodes and updated throughout the workflow."
+    ],
+    [
+      "nodes-edges",
+      "What are nodes and edges in LangGraph?",
+      "Nodes perform processing steps; edges determine which node executes next."
+    ],
+    [
+      "mcp-server",
+      "What is the role of an MCP server?",
+      "It exposes permitted tools, resources or prompts through the protocol to an authorized client."
+    ],
+    [
+      "validation",
+      "Where should application input validation happen?",
+      "Enforce it in the backend before storage or execution; frontend checks also improve usability."
+    ],
+    [
+      "sql",
+      "What is PostgreSQL?",
+      "An open-source relational database supporting SQL, constraints, transactions and optional extensions."
+    ],
+    [
+      "duplicate",
+      "How can duplicate email records be prevented?",
+      "Normalize addresses as appropriate and enforce a database uniqueness constraint, returning a clear validation response on conflict."
+    ],
+    [
+      "api",
+      "What is an API?",
+      "A defined interface through which software components send requests and receive responses."
+    ],
+    [
+      "post",
+      "How do GET and POST differ?",
+      "GET normally retrieves a resource, while POST submits data to create or process something."
+    ],
+    [
+      "linden-cost",
+      "How should a restaurant event assistant calculate a quote?",
+      "Retrieve verified menu prices and policy inputs, validate guest count, run deterministic arithmetic, and show the assumptions and result."
+    ],
+    [
+      "human",
+      "When should a restaurant assistant ask for human review?",
+      "When rules are ambiguous, required evidence is absent, or an exceptional request needs staff authorization."
+    ],
+    [
+      "guardrails-app",
+      "Where do guardrails belong in an AI application?",
+      "Input, retrieval, generation, tool execution and output boundaries; evaluate them with dedicated tests."
+    ],
+    [
+      "citation-guard",
+      "How should the assistant handle conflicting source documents?",
+      "Prefer the applicable verified current source, surface the conflict if unresolved and avoid inventing a policy."
+    ]
+  ]
+};
+  list.forEach(function(m){
+    (academyExtras[m.id] || []).forEach(function(q){
+      m.names[q[0]]=q[1];m.explanations[q[0]]=q[2];
+      m.questions.push({text:q[1],request:{topic:q[0],source:'notes',chunk:'whole',original:true}});
+    });
+  });
+  function bank(){
+    return list.reduce(function(all,m){return all.concat(questionList(m).map(function(q,i){
+      return {id:m.id+':'+q.request.topic,missionId:m.id,index:i,level:m.scenario,question:q.text,answer:m.explanations[q.request.topic]};
+    }));},[]);
+  }
+  function customMission(m,question,answer){
+    if(typeof question!=='string'||typeof answer!=='string'||!question.trim()||!answer.trim()||question.length>240||answer.length>1000)throw new Error('Provide a question and a reference answer within the length limits.');
+    var result=JSON.parse(JSON.stringify(m)),topic='personal-custom';
+    result.names[topic]=question.trim();result.explanations[topic]=answer.trim();
+    result.questions.push({text:question.trim(),request:{topic:topic,source:'notes',chunk:'whole',original:true}});
+    return withQuestion(result,result.questions.length-1);
+  }
   // Public level IDs remain stable, so existing saved stars are preserved.
   return {
-    list:list,questionList:questionList,withQuestion:withQuestion,
+    list:list,questionList:questionList,withQuestion:withQuestion,bank:bank,customMission:customMission,
     byId:function(id){return list.find(function(m){return m.id===id;})||null;},locked:[]
   };
 });
