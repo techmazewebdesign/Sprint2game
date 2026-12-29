@@ -134,3 +134,17 @@ expanded layouts and the articulated engineer and rescue crew use an original
 fabric, joint and helmet material atlas. A redundant pressure crisis requires
 a second repair at the backup relay. Mobile rendering preserves batching,
 updates maps at a lower rate, and adapts resolution to actual frame times.
+
+### Rescue Operations Edition
+Mobile uses textured lightweight lighting for large machine surfaces while
+retaining original suit textures, cinematic panel textures and desktop PBR.
+Rigid character subparts, overhead structures, and static machinery batches
+are merged to reduce GPU submissions, and meters update at a slower cadence.
+The adaptive renderer preserves the camera while reducing resolution when
+needed. The rescue engineer now visibly operates a service tool while working;
+trapped crew crouch and escorted crew move their articulated limbs.
+A randomized sensor-drift emergency requires a local dial calibration within
+the difficulty-specific tolerance, a timed lock-in, travel to a second backup
+relay and verification. Successful rescues are recorded in the knowledge vault.
+The 90-case training bank and existing life, difficulty and upgrade systems
+remain unchanged.
