@@ -20,13 +20,18 @@ function mount(parent,mission,callbacks={}){
  const {w:W,h:H}=A.sizes(mission);function point(x,y){return [(x-(W-1)/2)*CELL,(y-(H-1)/2)*CELL];}
  if(!T||!T.WebGLRenderer||!parent)throw Error('WebGL renderer unavailable');
  let renderer=new T.WebGLRenderer({antialias:true,alpha:false,powerPreference:'low-power',preserveDrawingBuffer:false});
- renderer.setPixelRatio(Math.min(1.5,root.devicePixelRatio||1));renderer.outputEncoding=T.sRGBEncoding;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.0;renderer.shadowMap.enabled=false;
+ renderer.setPixelRatio(Math.min(1.5,root.devicePixelRatio||1));renderer.outputEncoding=T.sRGBEncoding;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;renderer.shadowMap.enabled=false;
  let canvas=renderer.domElement;canvas.className='rp-webgl';canvas.tabIndex=0;canvas.setAttribute('aria-label','Interactive 3D environment. Tap a floor tile or objective to move; use arrow keys and camera controls.');parent.appendChild(canvas);
  let scene=new T.Scene(),theme=worlds[mission.zone]||worlds.city,space=mission.zone==='station'||mission.zone==='satellite',outdoor=mission.zone==='bridge'||mission.zone==='satellite';scene.background=new T.Color(theme.sky).convertSRGBToLinear();scene.fog=new T.FogExp2(new T.Color(theme.fog).convertSRGBToLinear(),space?.005:.007);
  let camera=new T.PerspectiveCamera(54,1,.08,300),ray=new T.Raycaster(),pointer=new T.Vector2(),floorPlane=new T.Plane(new T.Vector3(0,1,0),-.025),floorHit=new T.Vector3(),grid=A.grid(mission);
  let geometry=new Map(),materials=new Map(),textures=[],pickables=[],walls=[],all=[],animated=[],markers=[],fieldModels=[],gateModels=[],obstacleModels=[],hazards=[],special=[],actor,crew,destroyed=false,lastWidth=0,lastHeight=0,mode='survey',heading=0,lastMode='',lastHeading=-1,viewReady=false,previousPos=null,face=0,lastState=null,frameCount=0,drag=null;
  const terrain=new T.Group();scene.add(terrain);
- const mat=(color,emissive=0,opacity=1,rough=.8)=>{let key=[color,emissive,opacity,rough].join(':');if(!materials.has(key))materials.set(key,new T.MeshStandardMaterial({color:new T.Color(color).convertSRGBToLinear(),roughness:rough,metalness:rough<.5?.24:.08,emissive:new T.Color(emissive).convertSRGBToLinear(),emissiveIntensity:emissive?0.85:0,transparent:opacity<1,opacity,depthWrite:opacity>=1}));return materials.get(key);};
+ // Original procedural surface maps: brushed steel, rubber tread and painted panel wear.
+ function surface(kind){let c=document.createElement('canvas');c.width=c.height=128;let x=c.getContext('2d'),seed=kind==='deck'?527:kind==='wall'?892:721;const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};x.fillStyle='#b8b8b8';x.fillRect(0,0,128,128);for(let i=0;i<1800;i++){let px=rnd()*128,py=rnd()*128,v=Math.floor(110+rnd()*100);x.fillStyle='rgba('+v+','+v+','+v+',.20)';x.fillRect(px,py,kind==='steel'?4+rnd()*22:1+rnd()*3,1);}if(kind==='deck'){x.strokeStyle='#858585';x.lineWidth=2;for(let i=0;i<128;i+=16){x.beginPath();x.moveTo(i,0);x.lineTo(i,128);x.stroke();}for(let a=8;a<128;a+=16)for(let b=8;b<128;b+=16){x.fillStyle='#e2e2e2';x.fillRect(a-3,b-1,6,2);}}else if(kind==='wall'){x.strokeStyle='#757575';x.strokeRect(4,4,120,120);for(let a of [9,119])for(let b of [9,119]){x.fillStyle='#656565';x.beginPath();x.arc(a,b,3,0,Math.PI*2);x.fill();}}else{for(let i=0;i<128;i+=6){x.fillStyle='rgba(255,255,255,.14)';x.fillRect(0,i,128,1);}}let tex=new T.CanvasTexture(c);tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());textures.push(tex);return tex;}
+ const deckTex=surface('deck'),wallTex=surface('wall'),steelTex=surface('steel');
+ function finishMaterial(m,tex,metal,bump){m.map=tex;m.bumpMap=tex;m.bumpScale=bump;m.metalness=metal;m.roughness=metal>.4?.44:.76;m.needsUpdate=true;return m;}
+
+ const mat=(color,emissive=0,opacity=1,rough=.8)=>{let key=[color,emissive,opacity,rough].join(':');if(!materials.has(key)){let m=new T.MeshStandardMaterial({color:new T.Color(color).convertSRGBToLinear(),roughness:rough,metalness:rough<.5?.24:.08,emissive:new T.Color(emissive).convertSRGBToLinear(),emissiveIntensity:emissive?.85:0,transparent:opacity<1,opacity,depthWrite:opacity>=1});if(!emissive&&opacity===1){if(color===theme.floor||color===theme.alternate)finishMaterial(m,deckTex,.28,.022);else if(color===theme.wall)finishMaterial(m,wallTex,.18,.018);else if(color===theme.metal||[0x718792,0x80939a,0x9cb0bc,0xb7cad5,0xa6bac4,0x6d8895,0x596c74,0x62747f,0x8897a5].includes(color))finishMaterial(m,steelTex,.56,.014);}materials.set(key,m);}return materials.get(key);};
  const G=(type,...args)=>{let key=type+args.join(':');if(!geometry.has(key)){let C={box:T.BoxGeometry,cyl:T.CylinderGeometry,sphere:T.SphereGeometry,torus:T.TorusGeometry,plane:T.PlaneGeometry,cone:T.ConeGeometry}[type];geometry.set(key,new C(...args));}return geometry.get(key);};
  function mesh(geo,material,x,y,z,parent=terrain){let o=new T.Mesh(geo,material);o.position.set(x,y,z);parent.add(o);return o;}
  const box=(x,y,z,w,h,d,color,em=0,parent=terrain,opacity=1)=>mesh(G('box',w,h,d),mat(color,em,opacity),x,y,z,parent);
@@ -34,9 +39,9 @@ function mount(parent,mission,callbacks={}){
  const sphere=(x,y,z,r,color,em=0,parent=terrain)=>mesh(G('sphere',r,14,9),mat(color,em),x,y,z,parent);
  const ring=(x,y,z,r,t,color,parent=terrain)=>{let o=mesh(G('torus',r,t,5,32),mat(color,color),x,y,z,parent);o.rotation.x=-Math.PI/2;return o;};
  const group=(x,y,z,parent=terrain)=>{let o=new T.Group();o.position.set(x,y,z);parent.add(o);return o;};
- const light=new T.HemisphereLight(theme.light,0x243146,1.05);scene.add(light);
+ const light=new T.HemisphereLight(theme.light,0x243146,.85);scene.add(light);
  let key=new T.DirectionalLight(theme.light,1.45);key.position.set(-11,20,13);scene.add(key);
- let rim=new T.DirectionalLight(space?0x729cff:0x87b2cd,.5);rim.position.set(13,9,-14);scene.add(rim);
+ let rim=new T.DirectionalLight(space?0x729cff:0x87b2cd,.85);rim.position.set(13,9,-14);scene.add(rim);let headlamp=new T.SpotLight(0xfff0cf,1.8,14,Math.PI/5,.62,1.5);scene.add(headlamp,headlamp.target);
  // Instanced slabs keep a whole map under a few hundred draw calls even on small phones.
  function floorBatch(cells,color){if(!cells.length)return;let o=new T.InstancedMesh(G('box',CELL-.045,.16,CELL-.045),mat(color),cells.length),dummy=new T.Object3D();cells.forEach(([x,y],i)=>{let [X,Z]=point(x,y);dummy.position.set(X,-.08,Z);dummy.updateMatrix();o.setMatrixAt(i,dummy.matrix);});o.instanceMatrix.needsUpdate=true;terrain.add(o);}
  let even=[],odd=[];for(let y=0;y<H;y++)for(let x=0;x<W;x++){if(grid[y][x]==='wall')continue;((x+y)%2?even:odd).push([x,y]);}
@@ -86,6 +91,11 @@ function mount(parent,mission,callbacks={}){
  if(!outdoor){let y=mission.zone==='machine'?4.6:3.05;box(0,y+.18,0,W*CELL-.4,.26,H*CELL-.4,theme.wall,0,ceiling);
   for(let xx=1;xx<W-1;xx+=3){let [X,Z]=point(xx,Math.floor(H/2));box(X,y-.05,Z,.30,.13,H*CELL-4,theme.metal,0,ceiling);for(let zz=2;zz<H-1;zz+=4){let [U,V]=point(xx,zz);box(U,y-.15,V,.9,.09,1.35,theme.light,theme.light,ceiling);}}
  }
+ if(mission.zone==='station'){
+  // Pressure bulkheads and conduit trays frame the actual walkable connections.
+  for(let [x,y] of mission.doors){if(![5,10,15].includes(x))continue;let [X,Z]=point(x,y),g=group(X,0,Z);for(let k of [-1,1]){box(0,1.48,k*.94,.48,2.96,.14,0xa5b7c3,0,g);box(0,2.74,k*.86,.52,.45,.32,theme.metal,0,g);}box(0,3.0,0,.49,.18,2.04,0xa5b7c3,0,g);box(0,2.89,0,.51,.08,1.3,0x8ddfff,0x4ab7df,g);}
+  for(let x of [3,8,13,18]){let [X,Z]=point(x,7),g=group(X,0,Z,ceiling);for(let k of [-1,1]){let pipe=cyl(k*.42,2.75,0,.12,22,0x9fb8c8,0,g);pipe.rotation.x=Math.PI/2;for(let z=-10;z<=10;z+=4)box(k*.42,2.75,z,.34,.30,.15,0x435565,0,g);}}
+ }
  if(mission.zone==='machine'){
   // Industrial processing chambers: physical bus bars, axles, pressure cylinders and animated gears.
   for(let x of [3,8,14,20]){let [X,Z]=point(x,6);let aisle=group(X,0,Z);
@@ -130,6 +140,7 @@ function mount(parent,mission,callbacks={}){
  function label(text,color,scale=3.2){
   let c=document.createElement('canvas');c.width=512;c.height=112;let ctx=c.getContext('2d');ctx.clearRect(0,0,512,112);ctx.fillStyle='rgba(12,24,39,.95)';ctx.beginPath();if(ctx.roundRect)ctx.roundRect(6,7,500,98,19);else ctx.rect(6,7,500,98);ctx.fill();ctx.strokeStyle=color;ctx.lineWidth=4;ctx.stroke();ctx.fillStyle='#f0f7ff';ctx.font='700 36px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';let fit=text.length>25?29:36;ctx.font='700 '+fit+'px system-ui';ctx.fillText(text,256,57,466);let tex=new T.CanvasTexture(c);tex.encoding=T.sRGBEncoding;tex.minFilter=T.LinearFilter;textures.push(tex);let spr=new T.Sprite(new T.SpriteMaterial({map:tex,depthTest:false,depthWrite:false,transparent:true}));spr.scale.set(scale,scale*112/512,1);spr.renderOrder=900;return spr;
  }
+ let discoveries3d=[];for(let e of mission.expeditions||[]){let [X,Z]=point(...e.at),g=group(X,0,Z),accent=e.kind==='aid'?0x71e3ba:0xffcb76;box(0,.15,0,1.1,.24,.89,0x24394b,0,g);box(0,.48,0,.94,.46,.73,0x7d919e,0,g);for(let a of [-1,1]){box(a*.38,.48,.39,.09,.43,.06,0x293f4b,0,g);box(a*.38,.76,0,.09,.09,.63,0x384f5c,0,g);}box(0,.76,0,1,.09,.78,0x526c7c,0,g);box(0,.53,.40,.32,.15,.035,accent,accent,g);let tag=label(e.name,'#'+accent.toString(16),2.6);tag.position.set(0,1.37,0);g.add(tag);g.userData.target={x:e.at[0],y:e.at[1],action:'exp:'+e.id};pickables.push(g);discoveries3d.push({e,g,tag});}
  let surge=null;if(mission.patrol?.length){surge=group(0,0,0);box(0,.09,0,1.82,.12,1.82,0x8c2932,0xff3a2a,surge);ring(0,.26,0,.73,.11,0xff8653,surge);cyl(0,.5,0,.12,.8,0xffcc66,0xff6a20,surge);}
  // Interlocked industrial shutters: closed doors actually block passage in the simulation.
  for(let gate of mission.gates||[]){let [X,Z]=point(...gate.at),g=group(X,0,Z),horizontal=grid[gate.at[1]]?.[gate.at[0]-1]==='wall'&&grid[gate.at[1]]?.[gate.at[0]+1]==='wall';if(!horizontal)g.rotation.y=Math.PI/2;
@@ -196,19 +207,19 @@ function mount(parent,mission,callbacks={}){
   }
   for(let z of special)if(z.kind==='person')z.obj.visible=!state.done.includes(z.task);
   exitRing.material=mat(state.done.length===mission.tasks.length?0x8efdc5:0x4d8d85,state.done.length===mission.tasks.length?0x8efdc5:0x244c50);
-  let a=heading*Math.PI/2,fx=Math.sin(a),fz=-Math.cos(a);
+  let a=heading*Math.PI/2,fx=Math.sin(a),fz=-Math.cos(a);let kit=A.loadout(state);headlamp.visible=mode!=='survey';headlamp.position.set(actor.position.x,1.72,actor.position.z);headlamp.target.position.set(actor.position.x+fx*8,.8,actor.position.z+fz*8);headlamp.distance=kit.lamp?21:10;headlamp.intensity=kit.lamp?2.65:1.55;for(let d of discoveries3d){d.g.visible=!(state.discoveries||[]).includes(d.e.id);d.tag.visible=actor.position.distanceTo(d.g.position)<(kit.lamp?12:6); }
   if(mode==='survey'){let sideX=Math.cos(a),sideZ=Math.sin(a);let scale=Math.max(W/15,H/11),dist=(lastWidth<520?27:25)*scale;desired.set(-fx*dist+sideX*dist*.48,dist*.92,-fz*dist+sideZ*dist*.48);look.set(0,0,0);camera.fov=lastWidth<520?59:50;}
   else if(mode==='follow'){let p=actor.position,d=camBehind(p,fx,fz);desired.set(p.x-fx*d,p.y+Math.max(2.6,d*.75),p.z-fz*d);look.set(p.x+fx*1.1,.84,p.z+fz*1.1);camera.fov=68;}
   else{let p=actor.position;desired.set(p.x,1.54,p.z);look.set(p.x+fx*8,1.21,p.z+fz*8);camera.fov=76;}
   camera.updateProjectionMatrix();if(!viewReady){camera.position.copy(desired);lookNow.copy(look);viewReady=true;}else{camera.position.lerp(desired,mode==='eye'?.55:.23);lookNow.lerp(look,mode==='eye'?.62:.25);}camera.lookAt(lookNow);
   // Size the floating labels in screen space, so nearby signs never cover the view.
   let labelWorld=new T.Vector3(),unit=2*Math.tan(camera.fov*Math.PI/360)/Math.max(1,lastHeight),pixelWidth=lastWidth<520?104:145;
-  for(let tag of [el,...markers.map(k=>k.tag)]){tag.getWorldPosition(labelWorld);let d=Math.max(1,camera.position.distanceTo(labelWorld));let w=Math.min(5.3,d*unit*pixelWidth);tag.scale.set(w,w*112/512,1);}
+  for(let tag of [el,...markers.map(k=>k.tag),...discoveries3d.map(k=>k.tag)]){tag.getWorldPosition(labelWorld);let d=Math.max(1,camera.position.distanceTo(labelWorld));let w=Math.min(5.3,d*unit*pixelWidth);tag.scale.set(w,w*112/512,1);}
   lastMode=mode;lastHeading=heading;renderer.render(scene,camera);frameCount++;
  }
  function pick(e){if(destroyed||!lastState)return;let r=canvas.getBoundingClientRect();pointer.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(pointer,camera);
   // Markers are first-class pick targets; finished objects no longer steal navigation taps.
-  let targets=pickables.filter(o=>!markers.some(k=>k.g===o&&lastState.done.includes(k.task.id))&&!fieldModels.some(f=>f.nodes?.some((n,i)=>n.part===o&&(lastState.done.includes(f.task.id)||A.fieldState(f.task,lastState).index!==i))));let hits=ray.intersectObjects(targets,true);if(hits.length){for(let hit of hits){let o=hit.object;while(o&&!o.userData.target)o=o.parent;if(o&&o.userData.target){let t=o.userData.target;callbacks.onPick?.(t.x,t.y,t.action);return;}}}
+  let targets=pickables.filter(o=>o.visible&&!markers.some(k=>k.g===o&&lastState.done.includes(k.task.id))&&!fieldModels.some(f=>f.nodes?.some((n,i)=>n.part===o&&(lastState.done.includes(f.task.id)||A.fieldState(f.task,lastState).index!==i))));let hits=ray.intersectObjects(targets,true);if(hits.length){for(let hit of hits){let o=hit.object;while(o&&!o.userData.target)o=o.parent;if(o&&o.userData.target){let t=o.userData.target;callbacks.onPick?.(t.x,t.y,t.action);return;}}}
   if(ray.ray.intersectPlane(floorPlane,floorHit)){let x=Math.round(floorHit.x/CELL+(W-1)/2),y=Math.round(floorHit.z/CELL+(H-1)/2);let dynamic=A.grid(mission,lastState);if(dynamic[y]&&dynamic[y][x]&&dynamic[y][x]!=='wall')callbacks.onPick?.(x,y,null);}
  }
  function down(e){drag={x:e.clientX,y:e.clientY,id:e.pointerId};try{canvas.setPointerCapture(e.pointerId);}catch(_){}}
@@ -217,7 +228,7 @@ function mount(parent,mission,callbacks={}){
  function loss(e){e.preventDefault();callbacks.onFallback?.();}
  canvas.addEventListener('pointerdown',down);canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',cancel);canvas.addEventListener('webglcontextlost',loss,false);
  function dispose(){if(destroyed)return;destroyed=true;canvas.removeEventListener('pointerdown',down);canvas.removeEventListener('pointerup',up);canvas.removeEventListener('pointercancel',cancel);canvas.removeEventListener('webglcontextlost',loss);let gs=new Set(geometry.values()),ms=new Set(materials.values());scene.traverse(o=>{if(o.geometry)gs.add(o.geometry);if(o.material){if(Array.isArray(o.material))o.material.forEach(m=>ms.add(m));else ms.add(o.material);}});gs.forEach(g=>g.dispose());ms.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());renderer.dispose();try{renderer.forceContextLoss();}catch(_){}canvas.remove();}
- return {update,dispose,direction:(dx,dy,h)=>direction(dx,dy,h),info:()=>({world:mission.id,architecture:theme.architecture,width:W,height:H,mode,heading,frames:frameCount,objects:scene.children.length,draws:renderer.info.render.calls,triangles:renderer.info.render.triangles,physicalParts:fieldModels.reduce((n,f)=>n+(f.nodes?.length||1),0),gates:gateModels.length,movingMachines:obstacleModels.length})};
+ return {update,dispose,direction:(dx,dy,h)=>direction(dx,dy,h),info:()=>({world:mission.id,architecture:theme.architecture,width:W,height:H,mode,heading,frames:frameCount,objects:scene.children.length,draws:renderer.info.render.calls,triangles:renderer.info.render.triangles,physicalParts:fieldModels.reduce((n,f)=>n+(f.nodes?.length||1),0),gates:gateModels.length,movingMachines:obstacleModels.length,discoveries:discoveries3d.length})};
 }
 root.Rescue3D={mount,direction,cameraModes,worlds};
 })(typeof window==='undefined'?globalThis:window);

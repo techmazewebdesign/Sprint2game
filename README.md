@@ -79,3 +79,13 @@ Twelve existing tasks are rendered as in-world repairs, with field routes,
 relay panels and physical alignment. The original 90 training cases remain
 available independently of the campaign. Junior navigation can guide the
 engineer; Senior clearance requires manual exploration.
+
+### Expedition and workshop
+
+Nineteen optional salvage and auxiliary rescue discoveries in the eight facilities
+reward credits only after successful extraction. The workshop offers a precision
+driver, suit armor and survey lamp; upgrades persist through the current campaign.
+Textured deck and steel surfaces, close-camera lighting and orbital pressure
+bulkheads improve the original 3D geometry. Hold directional controls to walk
+continuously between grid sectors; tap navigation remains available. The original
+90 training cases and mandatory campaign objectives remain unchanged.
