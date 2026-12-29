@@ -105,3 +105,18 @@ eight-mission campaigns unlock the new incidents; all 90 training cases remain.
 The graphical update adds original reflected-metal material maps and underwater
 and mountain-generator scenery. The source remains original stylized 3D rather
 than photorealistic scans.
+
+### Deep field expedition
+
+All ten facilities have connected service annexes, adding about 36% to the
+combined map footprint while preserving the original coordinates and progression.
+Twenty solid machine assemblies (pump, motor, exchanger, tank and rack variants)
+have machined flanges, bolts, fins, instrumentation, original 512px surface
+textures and contact shadows. Each facility contains two possible emergency
+faults. One is selected per deployment and activates at a variable time when
+reachable, with difficulty-scaled deadlines. Contain it by reaching the amber
+service panel and holding the tool in range, or risk suit damage on timeout.
+There are 43 optional discoveries. Two additional credits are earned for an
+emergency containment. Existing saved missions are migrated on resume.
+The 3D models and material maps are procedural original assets, not photographic
+scans. Mobile rendering remains deliberately lightweight.
