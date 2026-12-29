@@ -58,3 +58,7 @@ rules in the browser.
 ### Engineer Academy
 
 The question-first path offers 90 individually authored engineering cases. Each displays its original practice question, a scenario and three action choices; the reference answer and local progress are separate from the optional 3D workshop. Continue all cases without replaying solved tickets, skip any case, replay all, or choose by topic. The ten interactive tools run entirely in the browser: prompt rendering, trace inspection, JSON validation, mock HTTP, chunking, fixture search, cosine similarity, mock uniqueness constraints, metrics, and pricing. They are training tools, not connected services.
+
+### Rescue Protocol adventure
+
+Six original rescue missions with tile navigation, equipment collection, circuit routing, configuration switches, signal alignment, sequence and buffer puzzles, escort objectives, suit energy, and saved checkpoints. The original 90 engineering practice cases and 3D workshops are accessible through Training. The knowledge vault is a standalone local Markdown journal with bidirectional-looking graph links and individual note export compatible with Obsidian; no external vault or sync is connected. The original ambient score is embedded for offline playback. Audio effects use Web Audio. Mission-control instructions are text only, with no synthesized narration. Music starts after interaction and has independent controls. All scenarios are fictional.

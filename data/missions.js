@@ -1,4 +1,4 @@
-/* Level data. Levels come from the Sprint 2 learning material: the stations are steps of the
+/* Level data. Levels come from the engineering handbook: the stations are steps of the
    roadmap, the faults are its keywords going wrong. No app scenarios.
    Add a level by adding an object here; the engine validates it at startup. */
 (function (root, factory) {
@@ -117,7 +117,7 @@
     /* Three floors: a ladder from Embed up to Store, a lift from Augment up to Generate. */
     layout: { points: [[-14, 0, 12], [-14, 0, 0], [-14, 0, -8], [0, 0, -8], [10, 0, -8], [10, 7, -8], [10, 7, 2], [0, 7, 2], [-10, 7, 2], [-10, 14, 2], [-10, 14, -3], [6, 14, -3]], stationAt: [0, 1, 3, 4, 5, 7, 8, 9, 11], lifts: [8] },
     requestText: 'What does chunk overlap do?',
-    ticket: 'A RAG pipeline answers questions from the Sprint 2 notes. Asked "What does chunk overlap do?", it returns half a sentence. The notes themselves are complete.',
+    ticket: 'A RAG pipeline answers questions from the engineering notes. Asked "What does chunk overlap do?", it returns half a sentence. The notes themselves are complete.',
     request: { topic: 'overlap', source: 'notes', chunk: 'whole', original: true },
     names: { overlap: 'chunk overlap', topk: 'top-k retrieval', embeddings: 'embeddings', bm25: 'BM25', hybrid: 'hybrid search' },
     rerunText: 'Ask about top-k retrieval',
@@ -132,7 +132,7 @@
     compute: { atStation: 7, out: 'answer', fallback: 'complete', table: [{ when: { source: 'draft' }, value: 'outdated' }, { when: { chunk: 'cut' }, value: 'half' }] },
     gateFlow: 80,
     card: {
-      about: 'A RAG pipeline built from the Sprint 2 roadmap: load, chunk, embed, store, retrieve, augment, generate. Its knowledge base is the Sprint 2 notes.',
+      about: 'A RAG pipeline built from the engineering roadmap: load, chunk, embed, store, retrieve, augment, generate. Its knowledge base is the engineering notes.',
       mission: 'Make the pipeline give a complete, grounded answer, then prove it on questions it has not seen.',
       fix: 'One leak and one leftover. Chunks are cut in the middle of sentences, and an old draft is stuck in the vector store.',
       team: 'Lead follows the flow from the question. Data works the Chunk and Store stations. Backend works Retrieve and Generate. Frontend checks what comes out and runs the rerun.',
@@ -194,7 +194,7 @@
           compare: { useful: false, text: 'Nothing is missing here. What went in came out, plus something extra. This is not a leak, so comparing input with output does not explain it.' },
           logs: { useful: true, text: 'store: 2 vectors match "chunk overlap". One has no version label.', keyword: 'vector-storage' },
           inspect: { useful: true, text: 'Capsule "source: draft". Text: "Overlap is optional and has no effect." No date, no version.', keyword: 'metadata-storage' },
-          source: { useful: true, text: 'The current Sprint 2 notes say overlap keeps sentences whole. The draft is no longer part of the knowledge base.', keyword: 'knowledge-base' }
+          source: { useful: true, text: 'The current engineering notes say overlap keeps sentences whole. The draft is no longer part of the knowledge base.', keyword: 'knowledge-base' }
         },
         repairs: [
           { id: 'delete', kind: 'fix', label: 'Delete the draft from the vector store', result: 'The draft is out of the store. Only the current notes reach Retrieve.', keyword: 'data-cleaning' },

@@ -4,7 +4,7 @@
   'use strict';
   var Sim = window.PipelineSim, Missions = window.PipelineMissions, Lab = window.EngineerLab;
   var app = document.getElementById('app');
-  var S = { screen: 'home', online: false, missionId: null, gameId: null, local: null, view: null, selected: null, last: null, busy: false, questionIndex: 0, custom: null, conceptOpen:false, conceptDone:false, conceptChoices:[], conceptOrder:[], conceptMessage:'', academyLevel: 'all', search: '', exam: null, progress: loadProgress() };
+  var S = { screen: 'adventure', online: false, missionId: null, gameId: null, local: null, view: null, selected: null, last: null, busy: false, questionIndex: 0, custom: null, conceptOpen:false, conceptDone:false, conceptChoices:[], conceptOrder:[], conceptMessage:'', academyLevel: 'all', search: '', exam: null, progress: loadProgress() };
 
   function loadProgress() {
     var p = { stars: {}, keywords: [], coins: 0, questions: {}, exams: {}, labs: {}, hints: true, difficulty: 'junior' };
@@ -138,7 +138,7 @@
 
   /* ---------- screens ---------- */
   function header() {
-    return '<header class="top"><div class="brand">AI Pipeline Rescue</div><span class="mode' + (S.online ? '' : ' off') + '">' +
+    return '<header class="top"><div class="brand">Rescue Protocol · Training</div><span class="mode' + (S.online ? '' : ' off') + '">' +
       (S.online ? 'Connected to the local server' : 'Offline solo mode: this browser runs the rules') + '</span></header>';
   }
   function starText(n) { return n ? '\u2605'.repeat(n) + '\u2606'.repeat(3 - n) : '\u2606\u2606\u2606'; }
@@ -165,7 +165,7 @@
   function toolRoom(){return header()+'<section class="panel stack"><h1>Engineer workbench</h1><p>Try any of the local tools without starting a question or a repair.</p><button class="btn" data-act="home">Home</button>'+toolPanel()+toolbox()+'</section>';}
   function academy() {
     var bank=filteredBank(), all=academyBank();
-    var h=header()+'<section class="panel stack"><p class="eyebrow">Sprint 2 Academy</p><h1>Question library</h1><p class="lede">'+esc(progressText())+'</p><progress max="'+all.length+'" value="'+all.filter(labDone).length+'" aria-label="Engineer cases solved"></progress><p>Play any case directly, try an optional engineering tool, or reveal its reference answer. All questions are authored practice, not official examiner questions.</p>'+
+    var h=header()+'<section class="panel stack"><p class="eyebrow">Engineer Academy</p><h1>Question library</h1><p class="lede">'+esc(progressText())+'</p><progress max="'+all.length+'" value="'+all.filter(labDone).length+'" aria-label="Engineer cases solved"></progress><p>Play any case directly, try an optional engineering tool, or reveal its reference answer. Practice at your own pace.</p>'+
       '<div class="row"><button class="btn primary" data-act="filtered-labs">Play all matching cases</button><button class="btn" data-act="exam-start">Exam mode</button><button class="btn" data-act="random-question">Random unsolved case</button><button class="btn" data-act="home">Back to levels</button><button class="btn" data-act="custom-entry">Custom question / 3D workshop</button></div>'+
       '<form class="academy-filter stack" data-form="filter"><label for="academy-level">Topic</label><select id="academy-level" name="level"><option value="all">All topics</option>'+Missions.list.map(function(m){return '<option value="'+esc(m.id)+'"'+(S.academyLevel===m.id?' selected':'')+'>'+esc(m.scenario)+'</option>';}).join('')+'</select><label for="academy-search">Search questions and answers</label><input id="academy-search" name="search" value="'+esc(S.search)+'" maxlength="160" placeholder="e.g. context recall"><button type="submit" class="btn">Apply filter</button></form><p aria-live="polite">'+bank.length+' matching questions</p></section>';
     if(!bank.length)return h+'<p class="panel">No questions match. Change or clear your filter.</p>';
@@ -178,7 +178,7 @@
   }
   function exam() {
     var x=S.exam, total=x.items.length, q=x.items[x.index];
-    var h=header()+'<section class="panel stack"><p class="eyebrow">Sprint 2 Academy · Exam mode</p>';
+    var h=header()+'<section class="panel stack"><p class="eyebrow">Engineer Academy · Exam mode</p>';
     if(!q){return h+'<h1>Exam complete</h1><h2>'+x.correct+' / '+total+' correct ('+Math.round(x.correct/total*100)+'%)</h2><p>Review missed questions or play them in the pipeline.</p><div class="row"><button class="btn primary" data-act="academy">Question library</button>'+(x.missed.length?'<button class="btn" data-act="exam-retry">Retry missed ('+x.missed.length+')</button>':'')+'<button class="btn" data-act="home">Back to levels</button></div></section>'+x.missed.map(function(q){return '<article class="panel stack"><h3>'+esc(q.question)+'</h3><p class="say good">'+esc(q.answer)+'</p><button class="btn" data-act="question" data-id="'+esc(q.id)+'">Practice case</button></article>';}).join('');}
     return h+'<p>Question '+(x.index+1)+' / '+total+' · '+x.correct+' correct</p><progress max="'+total+'" value="'+x.index+'" aria-label="Exam progress"></progress><p class="eyebrow">'+esc(q.level)+'</p><h1 class="exam-title">'+esc(q.question)+'</h1><div class="stack">'+x.options.map(function(a,i){return '<button class="btn wide'+(x.choice!==null&&a===q.answer?' correct-option':'')+'" data-act="exam-answer" data-id="'+i+'"'+(x.choice!==null?' disabled':'')+'>'+esc(a)+'</button>';}).join('')+'</div>'+(x.choice!==null?'<div role="status" class="say '+(x.options[x.choice]===q.answer?'good':'bad')+'"><b>'+(x.options[x.choice]===q.answer?'Correct!':'Not quite.')+'</b> '+esc(q.answer)+'</div><button class="btn primary" data-act="exam-next">'+(x.index+1===total?'See results':'Next question')+'</button>':'')+'<button class="btn" data-act="academy">End exam and return to library</button></section>';
   }
@@ -231,7 +231,7 @@
   }
 
   function home() {
-    var h=header()+'<section class="lab-home stack"><p class="eyebrow">Sprint 2 · Engineer Academy</p><h1>Become the AI engineer</h1><p class="lede">Solve 90 different engineering tickets. Read the question, decide what to do, and get feedback. Use real local engineering tools or explore a 3D environment whenever you want.</p><progress max="90" value="'+academyBank().filter(labDone).length+'"></progress><p>'+esc(progressText())+'</p><div class="row"><button class="btn primary" data-act="all-labs">Start / continue all 90 cases</button><button class="btn" data-act="academy">Choose a question</button><button class="btn" data-act="tools-room">Engineer workbench</button><button class="btn" data-act="notebook">Field notebook</button></div></section><p class="lede">Choose a topic below. The question library includes a separate optional 3D repair challenge for every level.</p>';
+    var h=header()+'<section class="lab-home stack"><p class="eyebrow">Engineer Academy</p><h1>Become the AI engineer</h1><p class="lede">Solve 90 different engineering tickets. Read the question, decide what to do, and get feedback. Use real local engineering tools or explore a 3D environment whenever you want.</p><progress max="90" value="'+academyBank().filter(labDone).length+'"></progress><p>'+esc(progressText())+'</p><div class="row"><button class="btn" data-act="home">Return to rescue missions</button><button class="btn primary" data-act="all-labs">Start / continue all 90 cases</button><button class="btn" data-act="academy">Choose a question</button><button class="btn" data-act="tools-room">Engineer workbench</button><button class="btn" data-act="notebook">Field notebook</button></div></section><p class="lede">Choose a topic below. The question library includes a separate optional 3D repair challenge for every level.</p>';
     h += '<section class="stack"><h2>Levels</h2><div class="missions">';
     Missions.list.forEach(function (m) {
       h += '<div class="panel mcard" style="--zone:'+esc(Missions.worldProfile(m).accent)+'">'+worldMap(m)+'<span class="eyebrow">' + esc(m.scenario) + '</span><h3>' + esc(m.title) + '</h3>' +
@@ -357,8 +357,8 @@
   }
 
   function notebook() {
-    var h = header() + '<section class="stack"><p class="eyebrow">Field notebook</p><h1>Sprint 2 keywords you have met</h1>' +
-      '<p class="lede">A keyword is collected when you use it in play. This notebook is yours alone and is never compared with anyone else\'s. All five Sprint 2 levels are available.</p><div class="kw">';
+    var h = header() + '<section class="stack"><p class="eyebrow">Field notebook</p><h1>Engineering keywords you have met</h1>' +
+      '<p class="lede">A keyword is collected when you use it in play. This notebook is yours alone and is never compared with anyone else\'s. All five engineering workshops are available.</p><div class="kw">';
     Missions.list.forEach(function (m) {
       (m.keywords || []).forEach(function (k) {
         var have = S.progress.keywords.indexOf(k.id) >= 0;
@@ -435,10 +435,16 @@
   }
 
   function render() {
+    if (S.screen === 'adventure') {
+      if (W3) { W3.dispose(); W3 = null; }
+      document.body.classList.remove('playing');
+      return window.AdventureUI.mount(app,function(screen){S.screen=screen;render();window.scrollTo(0,0);});
+    }
+    window.AdventureUI.unmount();
     if (S.screen === 'pipe' && can3d()) return render3d();
     if (W3) { W3.dispose(); W3 = null; }
     document.body.classList.remove('playing');
-    var fn = { home: home, card: card, iface: iface, pipe: pipe, done: done, notebook: notebook, academy: academy, exam: exam, lab:labScreen, "lab-summary":labSummary, "tool-room":toolRoom }[S.screen] || home;
+    var fn = { home: home, training:home, card: card, iface: iface, pipe: pipe, done: done, notebook: notebook, academy: academy, exam: exam, lab:labScreen, "lab-summary":labSummary, "tool-room":toolRoom }[S.screen] || home;
     app.innerHTML = fn(); drawMaps();
   }
 
@@ -500,7 +506,7 @@
     if (actName === 'exam-retry') return startExam(S.exam.missed);
     if (actName === 'exam-answer' && S.screen==='exam' && S.exam.choice===null) {var x=S.exam,n=Number(id),q=x.items[x.index];if(!q||!Number.isInteger(n)||n<0||n>=x.options.length)return;x.choice=n;var correct=x.options[n]===q.answer;if(correct)x.correct++;else x.missed.push(q);S.progress.exams[q.id]=correct;saveProgress();return render();}
     if (actName === 'exam-next' && S.screen==='exam' && S.exam.choice!==null) {var x=S.exam;x.index++;x.choice=null;if(x.items[x.index])x.options=examOptions(x.items[x.index]);return render();}
-    if (actName === 'home') { if (S.busy) return; S.screen = 'home'; return render(); }
+    if (actName === 'home') { if (S.busy) return; S.screen = 'adventure'; return render(); }
     if (actName === 'notebook') { S.screen = 'notebook'; return render(); }
     if (actName === 'open' && Missions.byId(id)) { S.questionIndex = 0; S.custom=null; S.view = null; S.selected = null; S.gate = false; S.missionId = id; S.screen = 'card'; return render(); }
     if (actName === 'card') { S.screen = 'card'; return render(); }
