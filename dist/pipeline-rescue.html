@@ -240,6 +240,26 @@ body.rescue-protocol{background:#0b1220;background-image:radial-gradient(ellipse
 @media(max-width:540px){.rp-clearance{grid-template-columns:1fr;gap:10px;padding:13px}.rp-clearance h2{font-size:1.3rem}.rp-runbar{padding:7px;gap:5px}.rp-life-icons{font-size:1.1rem;gap:3px}.rp-runbar b{font-size:.65rem}.rp-runbar small{font-size:.5rem}.rp-clock{font-size:.9rem}.rp-modal .rp-evidence{font-size:.86rem}.rp-mission-meta{font-size:.74rem}.rp-three{min-height:280px;height:min(46dvh,350px)}}
 @media(prefers-reduced-motion:reduce){.rp-clock.urgent{animation:none}}
 .rp-scan{min-height:40px;padding:5px 12px;font-size:.78rem;color:#95dbee;border-color:#416b80;background:#162c3c}.rp-clearance:first-of-type{box-shadow:0 10px 35px #06111f60}
+/* Keep the actual game above the fold on small phones. Mission navigation remains in the compact top row. */
+@media(max-width:540px){
+ .rp-shell:has(.rp-play-layout){gap:8px}
+ .rp-shell:has(.rp-play-layout) .rp-top{display:grid;grid-template-columns:3fr 2fr;gap:4px;padding:2px 0 5px}
+ .rp-shell:has(.rp-play-layout) .rp-logo{display:none}
+ .rp-shell:has(.rp-play-layout) .rp-topnav,.rp-shell:has(.rp-play-layout) .rp-audio{width:100%;gap:3px;margin:0}
+ .rp-shell:has(.rp-play-layout) .rp-topnav{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .rp-shell:has(.rp-play-layout) .rp-audio{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .rp-shell:has(.rp-play-layout) .rp-topnav .rp-btn,.rp-shell:has(.rp-play-layout) .rp-audio .rp-btn{min-height:40px;padding:4px 2px;font-size:.61rem;line-height:1.12;white-space:normal}
+ .rp-shell:has(.rp-play-layout) .rp-game-head .rp-actions{display:none}
+ .rp-shell:has(.rp-play-layout) .rp-game-head{padding:0;gap:3px}
+ .rp-shell:has(.rp-play-layout) .rp-game-head h1{font-size:1.35rem}
+ .rp-shell:has(.rp-play-layout) .rp-game-head .rp-kicker{font-size:.64rem;line-height:1.2}
+ .rp-shell:has(.rp-play-layout) .rp-screenbar{padding:6px}
+ .rp-shell:has(.rp-play-layout) .rp-view-toolbar{padding:5px}
+ .rp-shell:has(.rp-play-layout) .rp-view-button{min-height:40px}
+ .rp-shell:has(.rp-play-layout) .rp-view-turn button{min-height:36px}
+ .rp-shell:has(.rp-play-layout) .rp-three{height:min(45dvh,350px);min-height:265px}
+ .rp-shell:has(.rp-play-layout) .rp-control{padding:7px;gap:6px}
+}
 </style>
 <div id="app"></div>
 <script>
