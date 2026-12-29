@@ -17,6 +17,7 @@ const out = [
   '<script>\n' + read('client/world3d.js') + '</script>',
   '<script>\n' + read('data/adventure.js') + '</script>',
   '<script>\n' + read('data/rescue-music.js') + '</script>',
+  '<script>\n' + read('client/adventure3d.js') + '</script>',
   '<script>\n' + read('client/adventure.js') + '</script>',
   '<script>\n' + read('client/game.js') + '</script>'
 ].join('\n');

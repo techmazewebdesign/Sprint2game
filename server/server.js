@@ -29,6 +29,7 @@ const STATIC = {
   '/engine/sim.js': ['engine/sim.js', 'text/javascript; charset=utf-8'],
   '/data/engineer.js': ['data/engineer.js', 'text/javascript; charset=utf-8'],
   '/adventure.css': ['client/adventure.css', 'text/css; charset=utf-8'],
+  '/adventure3d.js': ['client/adventure3d.js', 'text/javascript; charset=utf-8'],
   '/adventure.js': ['client/adventure.js', 'text/javascript; charset=utf-8'],
   '/data/adventure.js': ['data/adventure.js', 'text/javascript; charset=utf-8'],
   '/data/rescue-music.js': ['data/rescue-music.js', 'text/javascript; charset=utf-8'],

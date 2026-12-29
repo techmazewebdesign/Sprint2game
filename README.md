@@ -62,3 +62,6 @@ The question-first path offers 90 individually authored engineering cases. Each 
 ### Rescue Protocol adventure
 
 Six original rescue missions with tile navigation, equipment collection, circuit routing, configuration switches, signal alignment, sequence and buffer puzzles, escort objectives, suit energy, and saved checkpoints. The original 90 engineering practice cases and 3D workshops are accessible through Training. The knowledge vault is a standalone local Markdown journal with bidirectional-looking graph links and individual note export compatible with Obsidian; no external vault or sync is connected. The original ambient score is embedded for offline playback. Audio effects use Web Audio. Mission-control instructions are text only, with no synthesized narration. Music starts after interaction and has independent controls. All scenarios are fictional.
+
+### Rescue Protocol camera modes
+Explore the six rescue worlds using interactive 3D survey, third-person, or first-person cameras. Switch to the classic 2D map at any time. Tap a ground tile or objective marker to travel, rotate with Q/R or swipe horizontally, and use arrow keys/WASD and E to interact. Camera preference persists locally; WebGL failures fall back to the map. All objectives, mission progress, notes and the 90-case training bank share their existing state.
