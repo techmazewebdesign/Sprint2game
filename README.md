@@ -54,3 +54,7 @@ rules in the browser.
 - An action carries an id and is applied once, however often it is sent.
 - Bounded: 4 KB bodies, 30 requests a second, 5 s timeouts, 500 actions a game, 200 saved games.
 - The same seed gives the same game, and a game replays from its log to the same state.
+
+### Engineer Academy
+
+The question-first path offers 90 individually authored engineering cases. Each displays its original practice question, a scenario and three action choices; the reference answer and local progress are separate from the optional 3D workshop. Continue all cases without replaying solved tickets, skip any case, replay all, or choose by topic. The ten interactive tools run entirely in the browser: prompt rendering, trace inspection, JSON validation, mock HTTP, chunking, fixture search, cosine similarity, mock uniqueness constraints, metrics, and pricing. They are training tools, not connected services.

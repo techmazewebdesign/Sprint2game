@@ -27,6 +27,7 @@ const STATIC = {
   '/world3d.js': ['client/world3d.js', 'text/javascript; charset=utf-8'],
   '/vendor/three.min.js': ['client/vendor/three.min.js', 'text/javascript; charset=utf-8'],
   '/engine/sim.js': ['engine/sim.js', 'text/javascript; charset=utf-8'],
+  '/data/engineer.js': ['data/engineer.js', 'text/javascript; charset=utf-8'],
   '/data/missions.js': ['data/missions.js', 'text/javascript; charset=utf-8']
 };
 const MAX_BODY = 4096, RATE = 30, RATE_WINDOW_MS = 1000, MAX_GAMES = 200, REQUEST_TIMEOUT_MS = 5000;

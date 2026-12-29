@@ -169,6 +169,27 @@ progress { width:100%; height:16px; accent-color:var(--acid); }
 .stage {border-color:var(--zone,var(--line));}
 .btn:disabled {opacity:.55;cursor:not-allowed;}
 @media(max-width:700px){.concept-steps{grid-template-columns:1fr;}.concept-steps>div{min-height:43px;}.world-map{max-height:180px;}.playing .hud{gap:4px;}.playing .hud .btn{min-height:44px;}}
+/* Question-first workspace, optimized for narrow touch screens. */
+.lab-home,.lab-hero{padding:clamp(16px,4vw,36px);border:1px solid #51637c;border-radius:20px;background:linear-gradient(145deg,#17263b,#102032);box-shadow:0 12px 30px #0005;min-width:0;}
+.lab-hero{border-color:var(--zone);background:linear-gradient(145deg,#15283b,#0c1726);}
+.lab-home h1,.lab-hero h1{font-family:var(--body,system-ui);font-size:clamp(1.65rem,5vw,2.7rem);line-height:1.13;letter-spacing:-.02em;text-transform:none;color:#f4f8ff;text-shadow:none;}
+.lab-hero .eyebrow{color:var(--zone);font-family:system-ui;font-weight:700;font-size:.81rem;letter-spacing:.08em;}
+.lab-nav{justify-content:space-between}.lab-nav .btn{flex:1}
+.case-brief{display:flex;align-items:flex-start;gap:14px;background:#1d324a;border:1px solid #4f657c;padding:16px;border-radius:12px;min-width:0;}
+.case-icon{font:700 1.8rem system-ui;min-width:40px;color:var(--zone);}
+.case-brief h3{font:700 .83rem system-ui;text-transform:uppercase;letter-spacing:.06em;color:var(--zone);margin:0 0 6px;}
+.case-brief p{font-size:1.05rem;line-height:1.5;margin:0;}
+.lab-choice{background:#203650;text-align:left;border:1px solid #647c94;border-radius:12px;box-shadow:none;padding:14px;min-height:54px;line-height:1.45;overflow-wrap:anywhere;font:600 1rem/1.45 system-ui;color:#fff;}
+.lab-choice:hover{background:#2c4f6e;color:white}.lab-choice.correct-option{background:#154f40;border-color:#76dfab;color:white;}
+.toolbelt{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:10px;}
+.toolbelt .btn{padding:12px 8px;line-height:1.3;font-size:.89rem;min-height:64px;box-shadow:none;overflow-wrap:anywhere;}
+.toolbelt span{display:block;color:#a8e7ff;font-size:1.4rem;margin-bottom:3px;}
+.workbench{padding:16px;border:1px solid #57718e;background:#0c1a29;border-radius:12px;min-width:0;}
+.workbench h3{font:700 1.1rem system-ui;color:#d9eeff;}
+.workbench textarea{width:100%;font-size:16px;box-sizing:border-box;resize:vertical;min-height:48px;color:white;background:#12243a;border:1px solid #678099;border-radius:8px;padding:12px;}
+.tool-output{background:#07121d;border-radius:8px;border:1px solid #43596f;color:#a9f6cc;white-space:pre-wrap;overflow-wrap:anywhere;min-height:72px;margin:0;padding:14px;font: .9rem/1.5 ui-monospace,monospace;}
+.lab-hero progress,.lab-home progress{accent-color:#70ddb8;width:100%;height:12px;}
+@media(max-width:520px){.lab-home,.lab-hero{padding:15px;gap:12px}.lab-nav .btn{padding:8px;min-width:0;font-size:.86rem}.lab-hero .row:not(.lab-nav) .btn,.lab-home .row .btn{width:100%;flex:1 1 100%;min-height:48px}.workbench{padding:12px}.toolbelt{grid-template-columns:repeat(2,minmax(0,1fr));}.case-brief{padding:12px;gap:9px}.case-icon{min-width:30px;font-size:1.4rem}}
 </style>
 </head>
 <body>
@@ -1547,6 +1568,142 @@ progress { width:100%; height:16px; accent-color:var(--acid); }
   };
 });
 </script>
+<script>
+/* Original local training cases. No external API or database credentials needed. */
+(function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory();else root.EngineerLab=factory();})(typeof window==='undefined'?globalThis:window,function(){
+'use strict';
+var cases={
+'practice-pipe': [
+'token|Inspect the text “Hello world!” before sending it to the model.|Count model-specific text units|Count only characters|Count paragraphs|prompt',
+'prompt|The assistant needs instructions to answer in English.|Supply an instruction in the prompt|Change the vector index|Delete the database|prompt',
+'chain|Three functions transform input, then classify, then format it.|Connect the functions in input-output order|Run only the formatter|Store the functions as text|trace',
+'model|A chat endpoint gets system and user messages.|Return a generated assistant message|Return a vector index|Return a SQL table|http'],
+'chains-reconnect': [
+'prompt|Render “Hello {name}” for a guest named Ada.|Fill name with Ada before invocation|Send the placeholder unchanged|Delete the template|prompt',
+'chain|The model expects rendered text, not an unfilled template.|Template → model → output parser|Parser → model → template|Model → template → parser|trace',
+'parser|A model returns text that should become a JSON object.|Parse and reject invalid JSON|Treat all text as valid JSON|Discard the structured fields|json',
+'memory|The guest said “50 people” last turn and asks about servers now.|Supply the relevant prior turn as context|Retrain model weights every turn|Forget the guest count|prompt',
+'model|Your application receives role-labelled chat messages.|Send messages to chat inference|Send messages straight to a chunker|Calculate a cosine score|http',
+'llm|A model generates a sentence one unit at a time.|Predict successive tokens|Read only exact database records|Calculate a fixed answer key|prompt',
+'temperature|The same input produces varied phrasing on each run.|Lower temperature for more consistent sampling|Increase chunk overlap|Increase database constraints|prompt',
+'system-prompt|You want a polite restaurant assistant and JSON output.|Set role and output requirements; validate in code|Use system text as sole security enforcement|Set top-k to zero|prompt',
+'context-window|A huge handbook plus conversation exceeds the input budget.|Select relevant content and reserve output tokens|Add the whole handbook repeatedly|Increase SQL rows|chunk',
+'lcel|Compose a prompt, model and parser using runnable components.|prompt | model | parser|parser before the prompt|Store all three as an unrelated array|trace',
+'invoke|Send 30 independent inputs efficiently; another request needs incremental output.|Batch the 30; stream the other|Invoke both as one merged request|Parse all inputs without a model|http',
+'structured|The UI needs a number field called guests and a room field.|Require typed fields and validate the response|Accept any free text|Remove the schema|json',
+'state|The previous guest count is remembered in a conversation.|Pass history as request context|Assume the model weights changed|Delete all input|prompt',
+'hallucination|An answer claims free parking, but the approved handbook never mentions parking.|Flag the claim as unsupported|Cite an unrelated document|Mark it correct because it sounds plausible|eval',
+'determinism|A menu has a verified unit price and guest count.|Multiply in deterministic code|Ask the model to invent a total|Use similarity as the price|calc'],
+'rag-restore-source': [
+'overlap|A sentence crosses the boundary of two chunks.|Repeat boundary words in adjacent chunks|Drop boundary words|Index only the title|chunk',
+'topk|A ranked search returns scores .91, .81, .50, .20; k=2.|Keep the .91 and .81 candidates|Keep the .50 and .20 candidates|Keep all four|vector',
+'embeddings|Compare “wheelchair access” with “step-free entrance”.|Compare numeric text vectors|Compare character counts only|Use a price calculator|vector',
+'bm25|Search for the exact menu code SIG-42.|Rank term matches using sparse keyword scoring|Only compare image colors|Use arithmetic|search',
+'hybrid|The query has an exact menu code and a paraphrased dietary need.|Combine keyword and semantic candidates|Use only document length|Ignore the code|search',
+'rag|A guest asks about the restaurant’s deposit policy.|Retrieve the approved policy then pass it to generation|Generate policy before retrieving|Fine-tune for each question|search',
+'ingestion|Three handbook PDFs need to become searchable records.|Load, clean and prepare the documents|Generate answers before loading|Delete the source metadata|chunk',
+'chunk|A 100-page handbook is hard to query as one text.|Split it into retrievable pieces|Turn each character into a separate database|Ignore the handbook|chunk',
+'fixed|A splitting job uses exactly 8 words per chunk.|Accept fixed lengths but inspect broken sentences|Guarantee every sentence stays intact|Never split the text|chunk',
+'size|Tiny chunks omit context while huge chunks include noise.|Tune chunk size against retrieval results|Always use one word|Always use the whole collection|chunk',
+'recursive|A policy has sections, paragraphs and long sentences.|Split by natural boundaries then smaller units as needed|Split randomly|Remove all paragraph breaks first|chunk',
+'vector-db|Store each embedding with source and document ID.|Index vectors and associated metadata for search|Store only raw totals|Keep no record identifiers|vector',
+'metadata|A source has version 2026 and a policy ID.|Store version and ID beside content|Discard dates|Embed only the metadata and drop content|db',
+'cosine|Compare query [1,0] to document [1,1].|Measure direction similarity, about 0.707|Return 2 because there are two numbers|Return zero because values differ|vector',
+'index|A retriever repeatedly scans unprocessed handbook files.|Build searchable document/chunk representations|Remove the source content|Generate a new handbook on each request|search',
+'clean|Two identical policy copies and an expired version appear in retrieval.|Deduplicate and exclude obsolete records|Keep duplicates to increase votes|Choose the oldest policy|db',
+'ground|A quote claims a deposit that must be supported by policy.|Verify the claim against the applicable source|Use plausible model knowledge only|Discard the evidence|eval',
+'kb|Staff need one trusted pool of menu and room policies.|Curate approved current source documents|Mix unverified web guesses|Store only model responses|search',
+'rag-training|A policy changes this afternoon and must be answered from the new version.|Update retrieval sources for inference|Assume RAG changes model weights|Retrain on every customer message|search'],
+'rag-route-repair': [
+'rewrite|Rewrite “Can my wheelchair get into the big room?” for search.|Search for large room wheelchair accessibility|Change the intent to menu prices|Remove accessibility|search',
+'hybrid|A query mixes an exact menu name with similar wording.|Fuse keyword and dense semantic candidates|Choose only random records|Ignore exact terms|search',
+'rerank|Initial retrieval ranks irrelevant chunks ahead of useful ones.|Rerank candidates by relevance before building context|Reverse every result blindly|Discard all candidates|vector',
+'citations|The answer mentions a room capacity documented in a handbook.|Link the claim to its source identifier|Invent a citation|Cite a different room|eval',
+'routing|A guest asks for a numeric quote rather than a policy explanation.|Route to an allowed calculation workflow|Send to random document search only|Return unrelated boilerplate|trace',
+'retriever|The user asks about deposits and the source index is ready.|Return ranked matching chunks for the query|Generate unsupported policy|Return only application logs|search',
+'dense-sparse|One query uses a synonym and another an exact code.|Use semantic vectors for synonyms and sparse terms for exact text|Use only guest counts|Compare document colors|vector',
+'filter|Only current policies for Germany are applicable.|Filter metadata by version and region|Keep every expired policy|Filter by random IDs|db',
+'context|The model has retrieved three applicable document snippets.|Format the snippets and source IDs into the prompt|Send no source text|Train the model on the snippets|prompt',
+'no-evidence|The knowledge base has no parking policy.|State the limitation or escalate|Invent a parking promise|Cite a random menu|eval',
+'multi-query|A query about venue access uses several possible phrases.|Retrieve variants preserving intent and deduplicate results|Create queries about unrelated menus|Use only duplicate queries|search',
+'sql-vectors|Find rooms for exactly 50 guests and relevant descriptions.|Use structured filters plus semantic search|Use semantic similarity for exact numeric capacity alone|Ignore capacity|db',
+'supabase|The application needs relational records, auth and optional vector search.|Use its PostgreSQL-based backend and appropriate vector extension|Treat it as a language model|Use it only as a font library|db',
+'linden-rag|A guest asks about an event menu and deposit.|Retrieve relevant menu and policy, cite and clarify gaps|Invent missing prices|Use only generic training knowledge|search',
+'linden-access|A wheelchair user requests a suitable event space.|Check verified accessibility and capacity together|Suggest a room with unverified steps|Check only food price|db'],
+'eval-calibrate': [
+'precision|Five retrieved chunks contain three relevant items; calculate simple precision.|60%|75%|100%|eval',
+'recall|Retrieval recovered 3 of 4 required items; calculate recall.|75%|60%|100%|eval',
+'faithfulness|A response asserts “free parking” with only a food menu as evidence.|Mark the claim unsupported|Mark it faithful because fluent|Score it purely on length|eval',
+'relevance|The guest asks for capacity; the response discusses desserts accurately.|Mark the answer not relevant|Mark relevant because it is accurate|Score only response length|eval',
+'golden|Build a dependable test dataset for policy questions.|Curate questions with independently verified expected evidence|Use unverified model guesses as truth|Use only empty prompts|eval',
+'benchmark|You want to compare two RAG versions fairly.|Run the same fixed cases and metrics|Change the test questions after every run|Compare only colors|eval',
+'heldout|The retriever was tuned using 100 known questions.|Evaluate on separate unseen cases|Retest only tuned examples|Remove references from all tests|eval',
+'regression|A fix improves deposit answers but might break menu answers.|Rerun previously verified cases|Only test the changed function once|Ignore all prior results|eval',
+'top1|First-ranked result is irrelevant; second is relevant.|Top-1 misses|Top-1 hits|Top-1 is always 100%|eval',
+'top3|Relevant result appears at rank 3.|Top-3 hits|Top-3 misses|Top-3 measures answer length|eval',
+'precision-example|Three relevant results appear among five returned chunks.|3/5 = 60%|3/4 = 75%|5/3 = 167%|eval',
+'recall-example|Three of four necessary evidence items are recovered.|3/4 = 75%|3/5 = 60%|4/3 = 133%|eval',
+'judge|A model rates generated answers against a rubric.|Calibrate the judge against verified cases|Accept all its scores without checks|Replace the entire dataset with guesses|eval',
+'faith-relevance|The source says the restaurant serves lunch; the guest asked about stairs.|Faithful to source but irrelevant to question|Both faithful and relevant|Automatically false because irrelevant|eval',
+'eval-cost|Two systems answer equally well but differ in speed and expense.|Track latency, cost, errors and versioned coverage|Only count words|Only record font size|calc',
+'ragas|Select tooling to measure context and generated-answer quality.|Use a framework such as RAGAS with appropriate metrics|Use a password manager as evaluator|Use only file size|eval',
+'debug-eval|RAG gives a wrong room answer; locate the failure.|Inspect retrieval first, then prompt and generation|Change temperature blindly|Delete the test dataset|trace',
+'patch-fix|A one-off patch fixes a single known answer but unseen cases fail.|Repair the mechanism and rerun other cases|Keep the shortcut as proof|Change the expected answer to match the bug|trace'],
+'tools-guardrails': [
+'tools|A model requests calculate_quote with guests=50.|Validate the tool name and args, then execute allowed code|Execute arbitrary model text|Treat tool output as a system instruction|json',
+'pydantic|A guest count field gets the string “many”.|Reject an invalid integer value before execution|Execute with arbitrary text|Convert it to a random number|json',
+'langgraph|Build a stateful workflow with a conditional branch and retry.|Connect processing nodes with conditional edges|Use an unordered list of prompts|Use only tokenization|trace',
+'mcp|A client needs a standard interface to permitted tools and resources.|Use an MCP client/server interface|Send database passwords in prompts|Use a CSS stylesheet|http',
+'guardrails|A proposed tool call violates application policy.|Block it at the execution boundary|Run it because the model requested it|Remove the policy checks|json',
+'tool-schema|Design a calculator accepting integer guests and a price.|Declare name, purpose and argument types; validate|Use arbitrary prose as executable code|Skip required fields|json',
+'autonomous|An assistant chooses a tool based on the request.|Model proposes; application validates before execution|Give the model unlimited execution permissions|Assume predefined routing is autonomous|trace',
+'langgraph-state|A workflow must retain guest count between nodes.|Pass structured shared state and update it|Store only random values|Forget all context at each node|json',
+'nodes-edges|A validation result decides whether to quote or clarify.|Node processes; edge routes to the next node|Edge calculates the quote itself|Node means only the model weights|trace',
+'mcp-server|Expose only approved restaurant lookup functions to clients.|Publish authorized tools and resources via the protocol|Expose every internal file|Remove access checks|http',
+'validation|A malformed form payload passes frontend checks.|Validate in the backend before storage/execution|Trust frontend alone|Fix it after storage only|json',
+'sql|Store customers and bookings with reliable relationships.|Use relational tables, constraints and transactions|Store only embeddings with no IDs|Use a text generation model as the database|db',
+'duplicate|An existing email is submitted again.|Normalize appropriately and enforce unique email constraint|Insert both records|Check only after both are saved|db',
+'api|The frontend needs to request a room list from the backend.|Use a defined request/response interface|Read the server screen manually|Put database credentials in the browser|http',
+'post|Create a booking instead of retrieving one.|POST data to the booking endpoint|GET with a side effect to create it|Embed the booking in a CSS file|http',
+'linden-cost|A training quote has 50 guests, verified unit price €40.|Use deterministic calculation: €2,000 food cost|Guess a rounded total|Calculate from semantic similarity|calc',
+'human|A special event request needs approval not covered in policy.|Escalate to authorized staff|Promise approval automatically|Invent a rule|trace',
+'guardrails-app|A user request may be invalid and a tool may be unsafe.|Validate at input, retrieval, generation, execution and output|Check only the welcome screen|Rely solely on model training|json',
+'citation-guard|Two policy documents conflict on deposit conditions.|Prefer current applicable verified source or surface conflict|Average the policies|Select whichever answer is longer|eval']
+};
+// LCEL uses pipe characters; encode it without confusing record delimiters.
+cases['chains-reconnect'][9]='lcel|Compose prompt, model and parser using runnable components.|Connect prompt → model → parser with runnable pipe operators|Parse before the input is rendered|Store the components as an unrelated array|trace';
+var tools={
+prompt:{name:'Prompt Console',icon:'⌘',label:'Template',value:'Hello {name}',label2:'Variable name',value2:'Ada',action:'Render prompt'},
+trace:{name:'Workflow Trace',icon:'⇄',label:'Workflow steps (comma separated)',value:'validate,retrieve,generate',label2:'State (JSON)',value2:'{"guests":50}',action:'Trace workflow'},
+json:{name:'JSON / Schema Validator',icon:'{ }',label:'Tool arguments (JSON)',value:'{"guests":50,"price":40}',label2:'Required integer field',value2:'guests',action:'Validate'},
+http:{name:'API Client · local mock',icon:'↗',label:'Method (GET or POST)',value:'GET',label2:'JSON body (POST)',value2:'{"guests":50}',action:'Send mock request'},
+chunk:{name:'Document Chunker',icon:'▤',label:'Document',value:'The Dining Hall is step free. The Garden Room has two steps. Delivery is by appointment.',label2:'Words per chunk,overlap',value2:'6,2',action:'Split document'},
+search:{name:'Document Search',icon:'⌕',label:'Search terms',value:'step free',label2:'Top k',value2:'2',action:'Retrieve'},
+vector:{name:'Vector Similarity',icon:'◈',label:'Query vector',value:'1,0',label2:'Document vector',value2:'1,1',action:'Calculate cosine'},
+db:{name:'Database Workbench · local mock',icon:'▥',label:'Email to insert',value:'guest@example.com',label2:'Existing email',value2:'guest@example.com',action:'Test unique constraint'},
+eval:{name:'Evaluation Instrument',icon:'▣',label:'Relevant / retrieved',value:'3,5',label2:'Recovered / required',value2:'3,4',action:'Calculate metrics'},
+calc:{name:'Pricing Calculator',icon:'×',label:'Guests',value:'50',label2:'Unit price (€; training value)',value2:'40',action:'Calculate total'}
+};
+function nums(s){return s.split(',').map(function(x){if(!x.trim())throw Error('Enter numbers separated by commas.');return Number(x);});}
+function run(id,a,b){
+ try{
+ if(id==='prompt')return a.replace(/\{name\}/g,b);
+ if(id==='trace'){var state=JSON.parse(b);return a.split(',').filter(Boolean).map(function(x,i){return (i+1)+'. '+x.trim()+' | state '+JSON.stringify(state);}).join('\n')+'\nTrace only — no model execution.';}
+ if(id==='json'){var j=JSON.parse(a);if(!j||typeof j!=='object'||!Number.isInteger(j[b.trim()])||j[b.trim()]<1)throw Error('Expected positive integer field: '+b.trim());return 'VALID ✓\n'+JSON.stringify(j,null,2);}
+ if(id==='http'){var method=a.trim().toUpperCase();if(method==='GET')return '200 OK (local fixture)\n'+JSON.stringify([{room:'Dining Hall',stepFree:true},{room:'Garden Room',stepFree:false}],null,2);if(method!=='POST')throw Error('Use GET or POST.');var payload=JSON.parse(b);if(!Number.isInteger(payload.guests)||payload.guests<1)throw Error('400 Bad Request: guests must be a positive integer');return '201 Created (simulation only)\n'+JSON.stringify({id:'demo-booking',guests:payload.guests},null,2);}
+ if(id==='chunk'){var n=nums(b),size=n[0],overlap=n[1];if(!Number.isInteger(size)||!Number.isInteger(overlap)||size<1||overlap<0||overlap>=size)throw Error('Use positive size and overlap from 0 to size-1.');var words=a.trim().split(/\s+/),out=[];for(var i=0;i<words.length;i+=size-overlap){out.push('Chunk '+(out.length+1)+': '+words.slice(i,i+size).join(' '));if(i+size>=words.length)break;}return out.join('\n');}
+ if(id==='search'){var docs=['Room handbook: Dining Hall is step free.','Room handbook: Garden Room has two steps.','Delivery policy: deliveries by appointment.','Event checklist: verify capacity and accessibility.'];var k=Number(b);if(!Number.isInteger(k)||k<1||k>4)throw Error('Top k must be 1–4.');var terms=a.toLowerCase().trim().split(/\s+/).filter(Boolean);if(!terms.length)throw Error('Enter search terms.');var hits=docs.map(function(d){return {d:d,s:terms.filter(function(t){return d.toLowerCase().includes(t);}).length};}).filter(function(d){return d.s>0;}).sort(function(x,y){return y.s-x.s;}).slice(0,k);return hits.map(function(d){return d.s+' term matches | '+d.d;}).join('\n')||'No evidence found. Clarify or escalate.';}
+ if(id==='vector'){var x=nums(a),y=nums(b);if(x.length!==y.length||!x.every(Number.isFinite)||!y.every(Number.isFinite))throw Error('Vectors must have equal dimensions and finite numbers.');var dot=x.reduce(function(s,v,i){return s+v*y[i];},0),norm=Math.hypot.apply(null,x)*Math.hypot.apply(null,y);if(!norm)throw Error('Zero vector has undefined cosine.');return 'Cosine similarity = '+(dot/norm).toFixed(4);}
+ if(id==='db'){var normEmail=function(v){return v.trim().toLowerCase();};if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normEmail(a)))throw Error('Invalid email');return normEmail(a)===normEmail(b)?'UNIQUE constraint: duplicate blocked (local simulation)':'INSERT accepted (local simulation): '+normEmail(a);}
+ if(id==='eval'){var p=nums(a),r=nums(b);if([p,r].some(function(v){return v.length!==2||!v.every(Number.isInteger)||v[0]<0||v[1]<=0||v[0]>v[1];}))throw Error('Use counts in the form numerator,denominator.');return 'Simplified precision: '+(100*p[0]/p[1]).toFixed(1)+'%\nRecall: '+(100*r[0]/r[1]).toFixed(1)+'%';}
+ if(id==='calc'){var g=Number(a),price=Number(b);if(!Number.isInteger(g)||g<1||!Number.isFinite(price)||price<0||!b.trim())throw Error('Guests must be a positive integer and unit price nonnegative.');return 'Food cost: €'+(g*price).toFixed(2)+'\nTraining quote; no official prices or deposit rules implied.';}
+ throw Error('Unknown tool');
+ }catch(e){return 'ERROR: '+e.message;}
+}
+function task(q){var topic=q.id.split(':').slice(1).join(':'),line=(cases[q.missionId]||[]).find(function(t){return t.split('|')[0]===topic;});if(!line)return null;var p=line.split('|');return {case:p[1],choices:p.slice(2,5),tool:p[5],correct:0};}
+return {task:task,tools:tools,run:run};
+});
+</script>
 <script src="vendor/three.min.js"></script>
 <script>
 /* Walkable network inside the pipes. Pure maths, no drawing: the same code is used by the
@@ -2280,13 +2437,13 @@ progress { width:100%; height:16px; accent-color:var(--acid); }
    With the local server running, the server decides. Without it, the same engine runs here (offline solo mode). */
 (function () {
   'use strict';
-  var Sim = window.PipelineSim, Missions = window.PipelineMissions;
+  var Sim = window.PipelineSim, Missions = window.PipelineMissions, Lab = window.EngineerLab;
   var app = document.getElementById('app');
   var S = { screen: 'home', online: false, missionId: null, gameId: null, local: null, view: null, selected: null, last: null, busy: false, questionIndex: 0, custom: null, conceptOpen:false, conceptDone:false, conceptChoices:[], conceptOrder:[], conceptMessage:'', academyLevel: 'all', search: '', exam: null, progress: loadProgress() };
 
   function loadProgress() {
-    var p = { stars: {}, keywords: [], coins: 0, questions: {}, exams: {}, hints: true, difficulty: 'junior' };
-    try { var raw = localStorage.getItem('pipeline-rescue'); if (raw) { var j = JSON.parse(raw); if (j && typeof j === 'object') { p.stars = j.stars || {}; p.keywords = j.keywords || []; p.coins = j.coins || 0; p.questions = j.questions || {}; p.exams = j.exams || {}; p.hints = j.hints !== false; if (Sim.DIFFICULTIES[j.difficulty]) p.difficulty = j.difficulty; } } } catch (e) {}
+    var p = { stars: {}, keywords: [], coins: 0, questions: {}, exams: {}, labs: {}, hints: true, difficulty: 'junior' };
+    try { var raw = localStorage.getItem('pipeline-rescue'); if (raw) { var j = JSON.parse(raw); if (j && typeof j === 'object') { p.stars = j.stars || {}; p.keywords = j.keywords || []; p.coins = j.coins || 0; p.questions = j.questions || {}; p.exams = j.exams || {}; p.labs = j.labs || {}; p.hints = j.hints !== false; if (Sim.DIFFICULTIES[j.difficulty]) p.difficulty = j.difficulty; } } } catch (e) {}
     return p;
   }
   function saveProgress() { try { localStorage.setItem('pipeline-rescue', JSON.stringify(S.progress)); } catch (e) {} }
@@ -2425,15 +2582,29 @@ progress { width:100%; height:16px; accent-color:var(--acid); }
   function shuffle(xs) { var a=xs.slice(); for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),v=a[i];a[i]=a[j];a[j]=v;}return a; }
   function filteredBank() { return academyBank().filter(function(q){return (S.academyLevel==='all'||q.missionId===S.academyLevel)&&(!S.search||(q.question+' '+q.answer).toLowerCase().indexOf(S.search.toLowerCase())>=0);}); }
   function played(q) {return !!S.progress.questions[q.id];}
-  function startQuestion(q) { if(!q||S.busy)return; S.missionId=q.missionId; S.questionIndex=q.index; S.custom=null; S.view=null; S.selected=null; S.gate=false; S.screen='iface'; render(); }
-  function progressText() {var bank=academyBank(),playedCount=bank.filter(played).length,mastered=bank.filter(function(q){return S.progress.exams[q.id]===true;}).length;return playedCount+' / '+bank.length+' missions completed · '+mastered+' / '+bank.length+' exam answers correct';}
+  function labDone(q){return !!S.progress.labs[q.id];}
+  function scope(){return S.labPool || academyBank();}
+  function startQuestion(q){if(!q||S.busy)return;S.workshop=false;S.labQuestion=q;S.labTask=Lab.task(q);S.labOptions=shuffle([0,1,2]);S.labCorrect=false;S.labReveal=false;S.labMessage='';S.labTool=null;S.missionId=q.missionId;S.questionIndex=q.index;S.custom=null;S.view=null;S.selected=null;S.gate=false;S.screen='lab';render();window.scrollTo(0,0);}
+  function beginLabs(items,replay){if(!items.length)return;var remaining=items.filter(function(q){return !labDone(q);});S.labReplay=!!replay||!remaining.length;S.labPool=S.labReplay?items.slice():remaining;S.labSeen=[];startQuestion(S.labPool[0]);}
+  function nextLab(){var pool=scope(),q=S.labQuestion;if(!q)return beginLabs(pool);if(!S.labSeen)S.labSeen=[];if(S.labSeen.indexOf(q.id)<0)S.labSeen.push(q.id);var next=pool.find(function(x){return (S.labReplay||!labDone(x))&&S.labSeen.indexOf(x.id)<0;});if(next)return startQuestion(next);S.screen='lab-summary';render();window.scrollTo(0,0);}
+  function progressText(){var bank=academyBank();return bank.filter(labDone).length+' / '+bank.length+' engineer cases solved · '+bank.filter(function(q){return S.progress.exams[q.id]===true;}).length+' / '+bank.length+' exam answers correct';}
+  function openTool(id){var t=Lab.tools[id];if(!t)return;S.labTool=id;S.toolA=t.value;S.toolB=t.value2;S.toolResult='';render();}
+  function toolPanel(){var id=S.labTool,t=Lab.tools[id];if(!t)return '';return '<section class="workbench stack"><div class="row"><h3>'+esc(t.icon)+' '+esc(t.name)+'</h3><button class="btn" data-act="tool-close">Close tool</button></div><form data-form="lab-tool" class="stack"><label for="tool-a">'+esc(t.label)+'</label><textarea id="tool-a" name="tool-a" rows="3" maxlength="2000">'+esc(S.toolA)+'</textarea><label for="tool-b">'+esc(t.label2)+'</label><textarea id="tool-b" name="tool-b" rows="2" maxlength="1000">'+esc(S.toolB)+'</textarea><button type="submit" class="btn primary">'+esc(t.action)+'</button></form><pre class="tool-output" role="status">'+esc(S.toolResult||'Output appears here after you run the tool.')+'</pre><p class="lede">Runs locally using sample data. No paid API, real booking, or external database is connected.</p></section>';}
+  function toolbox(){return '<div class="toolbelt" aria-label="Engineer tools">'+Object.keys(Lab.tools).map(function(id){var t=Lab.tools[id];return '<button class="btn'+(S.labTool===id?' primary':'')+'" data-act="lab-tool" data-id="'+id+'"><span>'+esc(t.icon)+'</span>'+esc(t.name)+'</button>';}).join('')+'</div>';}
+  function labScreen(){var q=S.labQuestion,t=S.labTask,m=Missions.byId(q.missionId),w=Missions.worldProfile(m),pool=scope(),n=pool.filter(labDone).length,idx=academyBank().findIndex(function(x){return x.id===q.id;})+1;
+    return header()+'<section class="lab-hero stack" style="--zone:'+esc(w.accent)+'"><div class="row lab-nav"><button class="btn" data-act="academy">Question library</button><button class="btn" data-act="next-lab">Skip / next →</button></div><p class="eyebrow">'+esc(w.name)+' · CASE '+idx+' / '+academyBank().length+'</p><progress max="'+pool.length+'" value="'+n+'" aria-label="Cases solved"></progress><p>'+esc(progressText())+'</p><h1>'+esc(q.question)+'</h1><div class="case-brief"><span class="case-icon">'+esc(Lab.tools[t.tool].icon)+'</span><div><h3>Engineer ticket</h3><p>'+esc(t.case)+'</p></div></div><h2>What would you do?</h2><div class="stack">'+S.labOptions.map(function(i){return '<button class="btn wide lab-choice'+(S.labCorrect&&i===t.correct?' correct-option':'')+'" data-act="lab-answer" data-id="'+i+'"'+(S.labCorrect?' disabled':'')+'>'+esc(t.choices[i])+'</button>';}).join('')+'</div>'+
+    (S.labMessage?'<div class="say '+(S.labCorrect?'good':'warn')+'" role="status">'+esc(S.labMessage)+'</div>':'')+(S.labCorrect||S.labReveal?'<div class="say good"><b>Reference answer</b><p>'+esc(q.answer)+'</p></div>':'')+
+    '<div class="row">'+(S.labCorrect?'<button class="btn primary" data-act="next-lab">Next case →</button>':'<button class="btn" data-act="reveal-lab">Show reference answer</button>')+'<button class="btn" data-act="workshop">Explore 3D workshop (optional)</button></div></section><section class="panel stack"><h2>Engineer tools</h2><p>Use the suggested tool when helpful, or try any tool. You do not need to use a tool to solve the case.</p><button class="btn primary" data-act="lab-tool" data-id="'+t.tool+'">Open '+esc(Lab.tools[t.tool].name)+'</button>'+toolPanel()+toolbox()+'</section>';
+  }
+  function labSummary(){var pool=scope(),count=pool.filter(labDone).length;return header()+'<section class="panel stack"><h1>'+ (count===pool.length?'All cases solved!':'Practice round complete')+'</h1><h2>'+count+' / '+pool.length+' engineer cases solved</h2><p>Skipped or missed cases stay available. Your solved cases are saved on this browser.</p><div class="row"><button class="btn primary" data-act="all-labs">Continue remaining cases</button><button class="btn" data-act="replay-labs">Replay all 90</button><button class="btn" data-act="academy">Question library</button><button class="btn" data-act="home">Home</button></div></section>';}
+  function toolRoom(){return header()+'<section class="panel stack"><h1>Engineer workbench</h1><p>Try any of the local tools without starting a question or a repair.</p><button class="btn" data-act="home">Home</button>'+toolPanel()+toolbox()+'</section>';}
   function academy() {
     var bank=filteredBank(), all=academyBank();
-    var h=header()+'<section class="panel stack"><p class="eyebrow">Sprint 2 Academy</p><h1>Question library</h1><p class="lede">'+esc(progressText())+'</p><progress max="'+all.length+'" value="'+all.filter(played).length+'" aria-label="Missions completed"></progress><p>Choose any question for a 3D repair mission, or reveal its model answer. All questions are authored practice, not official examiner questions.</p>'+
-      '<div class="row"><button class="btn primary" data-act="exam-start">Exam mode: all filtered questions</button><button class="btn" data-act="random-question">Random mission</button><button class="btn" data-act="home">Back to levels</button></div>'+
+    var h=header()+'<section class="panel stack"><p class="eyebrow">Sprint 2 Academy</p><h1>Question library</h1><p class="lede">'+esc(progressText())+'</p><progress max="'+all.length+'" value="'+all.filter(labDone).length+'" aria-label="Engineer cases solved"></progress><p>Play any case directly, try an optional engineering tool, or reveal its reference answer. All questions are authored practice, not official examiner questions.</p>'+
+      '<div class="row"><button class="btn primary" data-act="filtered-labs">Play all matching cases</button><button class="btn" data-act="exam-start">Exam mode</button><button class="btn" data-act="random-question">Random unsolved case</button><button class="btn" data-act="home">Back to levels</button><button class="btn" data-act="custom-entry">Custom question / 3D workshop</button></div>'+
       '<form class="academy-filter stack" data-form="filter"><label for="academy-level">Topic</label><select id="academy-level" name="level"><option value="all">All topics</option>'+Missions.list.map(function(m){return '<option value="'+esc(m.id)+'"'+(S.academyLevel===m.id?' selected':'')+'>'+esc(m.scenario)+'</option>';}).join('')+'</select><label for="academy-search">Search questions and answers</label><input id="academy-search" name="search" value="'+esc(S.search)+'" maxlength="160" placeholder="e.g. context recall"><button type="submit" class="btn">Apply filter</button></form><p aria-live="polite">'+bank.length+' matching questions</p></section>';
     if(!bank.length)return h+'<p class="panel">No questions match. Change or clear your filter.</p>';
-    return h+'<section class="academy-cards">'+bank.map(function(q){return '<article class="panel stack academy-card"><p class="eyebrow">'+esc(q.level)+'</p><h3>'+esc(q.question)+'</h3><div class="row"><button class="btn primary" data-act="question" data-id="'+esc(q.id)+'">Play in 3D</button>'+(played(q)?'<span class="tag good">Mission complete</span>':'')+(S.progress.exams[q.id]===true?'<span class="tag good">Exam correct</span>':'')+'</div><details><summary>Show answer</summary><p class="say good">'+esc(q.answer)+'</p></details></article>';}).join('')+'</section>';
+    return h+'<section class="academy-cards">'+bank.map(function(q){return '<article class="panel stack academy-card"><p class="eyebrow">'+esc(q.level)+'</p><h3>'+esc(q.question)+'</h3><div class="row"><button class="btn primary" data-act="question" data-id="'+esc(q.id)+'">Play case</button>'+(labDone(q)?'<span class="tag good">Case solved</span>':'')+(S.progress.exams[q.id]===true?'<span class="tag good">Exam correct</span>':'')+'</div><details><summary>Show answer</summary><p class="say good">'+esc(q.answer)+'</p></details></article>';}).join('')+'</section>';
   }
   function examOptions(q) {
     var others=shuffle(academyBank().filter(function(o){return o.missionId===q.missionId&&o.id!==q.id&&o.answer!==q.answer;}));
@@ -2443,7 +2614,7 @@ progress { width:100%; height:16px; accent-color:var(--acid); }
   function exam() {
     var x=S.exam, total=x.items.length, q=x.items[x.index];
     var h=header()+'<section class="panel stack"><p class="eyebrow">Sprint 2 Academy · Exam mode</p>';
-    if(!q){return h+'<h1>Exam complete</h1><h2>'+x.correct+' / '+total+' correct ('+Math.round(x.correct/total*100)+'%)</h2><p>Review missed questions or play them in the pipeline.</p><div class="row"><button class="btn primary" data-act="academy">Question library</button>'+(x.missed.length?'<button class="btn" data-act="exam-retry">Retry missed ('+x.missed.length+')</button>':'')+'<button class="btn" data-act="home">Back to levels</button></div></section>'+x.missed.map(function(q){return '<article class="panel stack"><h3>'+esc(q.question)+'</h3><p class="say good">'+esc(q.answer)+'</p><button class="btn" data-act="question" data-id="'+esc(q.id)+'">Play in 3D</button></article>';}).join('');}
+    if(!q){return h+'<h1>Exam complete</h1><h2>'+x.correct+' / '+total+' correct ('+Math.round(x.correct/total*100)+'%)</h2><p>Review missed questions or play them in the pipeline.</p><div class="row"><button class="btn primary" data-act="academy">Question library</button>'+(x.missed.length?'<button class="btn" data-act="exam-retry">Retry missed ('+x.missed.length+')</button>':'')+'<button class="btn" data-act="home">Back to levels</button></div></section>'+x.missed.map(function(q){return '<article class="panel stack"><h3>'+esc(q.question)+'</h3><p class="say good">'+esc(q.answer)+'</p><button class="btn" data-act="question" data-id="'+esc(q.id)+'">Practice case</button></article>';}).join('');}
     return h+'<p>Question '+(x.index+1)+' / '+total+' · '+x.correct+' correct</p><progress max="'+total+'" value="'+x.index+'" aria-label="Exam progress"></progress><p class="eyebrow">'+esc(q.level)+'</p><h1 class="exam-title">'+esc(q.question)+'</h1><div class="stack">'+x.options.map(function(a,i){return '<button class="btn wide'+(x.choice!==null&&a===q.answer?' correct-option':'')+'" data-act="exam-answer" data-id="'+i+'"'+(x.choice!==null?' disabled':'')+'>'+esc(a)+'</button>';}).join('')+'</div>'+(x.choice!==null?'<div role="status" class="say '+(x.options[x.choice]===q.answer?'good':'bad')+'"><b>'+(x.options[x.choice]===q.answer?'Correct!':'Not quite.')+'</b> '+esc(q.answer)+'</div><button class="btn primary" data-act="exam-next">'+(x.index+1===total?'See results':'Next question')+'</button>':'')+'<button class="btn" data-act="academy">End exam and return to library</button></section>';
   }
   function startExam(items) {if(!items.length)return;S.exam={items:shuffle(items),index:0,correct:0,missed:[],choice:null,options:[]};S.exam.options=examOptions(S.exam.items[0]);S.screen='exam';render();}
@@ -2495,18 +2666,12 @@ progress { width:100%; height:16px; accent-color:var(--acid); }
   }
 
   function home() {
-    var demo = Missions.byId('rag-restore-source');
-    var h = header() + '<section class="stack"><p class="eyebrow">A learning game built from the Sprint 2 material</p><h1>Clear the pipeline before deploy</h1>' +
-      '<p class="lede">A question enters the pipeline and flows through it as a current. Every station is a step from the Sprint 2 roadmap. Somewhere the pipe is cracked or blocked. Follow the flow, pick the right tool, fix the cause, and the deploy gate opens. No winners, no losers: the team ships together.</p>' +
-      '<div class="row"><button class="btn primary" data-act="open" data-id="practice-pipe">How the game works<small>A one-minute practice pipe</small></button>' +
-      '<button class="btn" data-act="open" data-id="rag-restore-source">Play Level 2<small>RAG: restore the source</small></button>' +
-      '<button class="btn primary" data-act="academy">Question library &amp; exam<small>'+academyBank().length+' questions · '+esc(progressText())+'</small></button><button class="btn" data-act="notebook">Field notebook<small>' + S.progress.keywords.length + ' keywords collected</small></button></div></section>';
-    h += '<p class="lede">Explore six distinct 3D environments. Every question unlocks a concept checkpoint with its own learning exhibit.</p>';
+    var h=header()+'<section class="lab-home stack"><p class="eyebrow">Sprint 2 · Engineer Academy</p><h1>Become the AI engineer</h1><p class="lede">Solve 90 different engineering tickets. Read the question, decide what to do, and get feedback. Use real local engineering tools or explore a 3D environment whenever you want.</p><progress max="90" value="'+academyBank().filter(labDone).length+'"></progress><p>'+esc(progressText())+'</p><div class="row"><button class="btn primary" data-act="all-labs">Start / continue all 90 cases</button><button class="btn" data-act="academy">Choose a question</button><button class="btn" data-act="tools-room">Engineer workbench</button><button class="btn" data-act="notebook">Field notebook</button></div></section><p class="lede">Choose a topic below. The question library includes a separate optional 3D repair challenge for every level.</p>';
     h += '<section class="stack"><h2>Levels</h2><div class="missions">';
     Missions.list.forEach(function (m) {
       h += '<div class="panel mcard" style="--zone:'+esc(Missions.worldProfile(m).accent)+'">'+worldMap(m)+'<span class="eyebrow">' + esc(m.scenario) + '</span><h3>' + esc(m.title) + '</h3>' +
         '<p>' + esc(Missions.worldProfile(m).subtitle) + '</p><span class="stars" aria-label="' + (S.progress.stars[m.id] || 0) + ' of 3 team stars">' + starText(S.progress.stars[m.id] || 0) + '</span>' +
-        '<button class="btn" data-act="open" data-id="' + esc(m.id) + '">Open the level card</button></div>';
+        '<button class="btn" data-act="topic" data-id="' + esc(m.id) + '">Choose cases</button></div>';
     });
     Missions.locked.forEach(function (m) {
       h += '<div class="panel mcard locked"><span class="eyebrow">' + esc(m.scenario) + '</span><h3>' + esc(m.title) + '</h3><p>' + esc(m.note) + '</p></div>';
@@ -2580,9 +2745,9 @@ progress { width:100%; height:16px; accent-color:var(--acid); }
   function gatePanel(m, v) {
     var h = '<div class="stack"><h2>Deploy gate</h2><p><b>Question: </b>'+esc(m.requestText)+'</p><p class="say '+(v.answer.bad?'bad':'good')+'"><b>Pipeline answer: </b>'+esc(v.answer.text)+'</p>';
     v.checklist.forEach(function (c) { h += '<div class="check' + (c.pass ? ' pass' : '') + '"><span>' + esc(c.label) + '</span><span>' + esc(c.value) + '</span></div>'; });
-    h += '<div class="check'+(S.conceptDone?' pass':'')+'"><span>Question checkpoint</span><span>'+(S.conceptDone?'Passed':'Required')+'</span></div>'+conceptButton(m);
+    h += '<div class="check'+(S.conceptDone?' pass':'')+'"><span>Question checkpoint</span><span>'+(S.conceptDone?'Passed':S.workshop?'Optional':'Required')+'</span></div>'+conceptButton(m);
     h += '<div class="row"><button class="btn" data-act="rerun">Rerun: ' + esc(m.rerunText.charAt(0).toLowerCase() + m.rerunText.slice(1)) + '</button><button class="btn" data-act="evaluate">Run the evaluation</button>' +
-      '<button class="btn primary" data-act="deploy"'+(S.conceptDone?'':' disabled')+'>Open the gate and deploy</button></div>';
+      '<button class="btn primary" data-act="deploy"'+(S.conceptDone||S.workshop?'':' disabled')+'>Open the gate and deploy</button></div>';
     [['Rerun', v.rerun], ['Evaluation', v.evaluation]].forEach(function (p) {
       if (!p[1]) return;
       h += '<table class="rows"><caption class="eyebrow" style="text-align:left">' + p[0] + '</caption><tr><th>Case</th><th>Got</th><th>Expected</th><th></th></tr>';
@@ -2597,7 +2762,7 @@ progress { width:100%; height:16px; accent-color:var(--acid); }
     var f = v.faults.filter(function (x) { return x.id === S.selected; })[0];
     var h = header() + '<section class="hud"><div><p class="eyebrow">' + esc(m.scenario) + '</p><h2>' + esc(m.title) + '</h2></div>' +
       '<div class="row"><span class="stat">Pressure ' + v.pressure + '</span><div class="bar" role="img" aria-label="Pressure ' + v.pressure + ' of 100"><i style="width:' + v.pressure + '%"></i></div>' +
-      '<span class="stat">Coins ' + v.coins + '</span><span class="stat">' + esc(v.difficulty.label) + '</span>' + (v.difficulty.hints ? '<button class="btn" data-act="hints">Hints: ' + (S.progress.hints ? 'on' : 'off') + '</button>' : '') + '<button class="btn" data-act="card">Level card</button><button class="btn" data-act="replay">Change question (restart)</button>' + (S.flat ? '<button class="btn" data-act="flat">3D view</button>' : '') + '<button class="btn" data-act="home">Leave</button></div></section>';
+      '<span class="stat">Coins ' + v.coins + '</span><span class="stat">' + esc(v.difficulty.label) + '</span>' + (v.difficulty.hints ? '<button class="btn" data-act="hints">Hints: ' + (S.progress.hints ? 'on' : 'off') + '</button>' : '') + '<button class="btn" data-act="card">Level card</button><button class="btn" data-act="replay">Change question (restart)</button>' + (S.flat ? '<button class="btn" data-act="flat">3D view</button>' : '') + '<button class="btn" data-act="return-lab">Leave workshop</button></div></section>';
     h += worldMap(m)+'<div class="scene">' + pipeSvg(m, v, true) + '</div><div class="row">'+conceptButton(m)+'</div>';
     h += '<div aria-live="polite" class="stack">';
     if (S.last) h += '<p class="say ' + S.last.tone + '">' + esc(S.last.text) + '</p>';
@@ -2623,7 +2788,7 @@ progress { width:100%; height:16px; accent-color:var(--acid); }
     h += '</section>';
     var got = v.keywords.filter(function (k) { return k.collected; });
     if (v.keywords.length) h += '<section class="panel stack"><h2>Keywords you met</h2><p>' + got.length + ' of ' + v.keywords.length + ' in this level: ' + esc(got.map(function (k) { return k.label; }).join(', ') || 'none yet') + '.</p></section>';
-    return h + '<div class="row"><button class="btn primary" data-act="home">Back to the levels</button>' + (Missions.list[Missions.list.indexOf(Missions.byId(m.id))+1] ? '<button class="btn primary" data-act="open" data-id="'+Missions.list[Missions.list.indexOf(Missions.byId(m.id))+1].id+'">Next level</button>':'') + '<button class="btn primary" data-act="next-question">Next question</button><button class="btn" data-act="replay">Change question / replay</button><button class="btn" data-act="academy">Question library</button><button class="btn" data-act="notebook">Field notebook</button></div>';
+    return h + '<div class="row">'+(S.workshop?'<button class="btn primary" data-act="return-lab">Return to engineering case</button>':'')+'<button class="btn primary" data-act="home">Back to the levels</button>' + (Missions.list[Missions.list.indexOf(Missions.byId(m.id))+1] ? '<button class="btn primary" data-act="open" data-id="'+Missions.list[Missions.list.indexOf(Missions.byId(m.id))+1].id+'">Next level</button>':'') + '<button class="btn primary" data-act="next-question">Next question</button><button class="btn" data-act="replay">Change question / replay</button><button class="btn" data-act="academy">Question library</button><button class="btn" data-act="notebook">Field notebook</button></div>';
   }
 
   function notebook() {
@@ -2676,7 +2841,7 @@ progress { width:100%; height:16px; accent-color:var(--acid); }
     document.getElementById('hud').innerHTML = '<div><p class="eyebrow">' + esc(m.scenario) + '</p><h2>' + esc(m.title) + '</h2></div>' +
       '<div class="row"><span class="stat">Pressure ' + v.pressure + '</span><div class="bar" role="img" aria-label="Pressure ' + v.pressure + ' of 100"><i style="width:' + v.pressure + '%"></i></div>' +
       '<span class="stat">Coins ' + v.coins + '</span><span class="stat">' + esc(v.difficulty.label) + '</span><button class="btn" data-act="mapview">View: ' + ({ follow: 'Follow', high: 'High', map: 'Map' }[S.viewName || 'follow']) + '</button>' + (v.difficulty.hints ? '<button class="btn" data-act="hints">Hints: ' + (S.progress.hints ? 'on' : 'off') + '</button>' : '') +
-      '<button class="btn" data-act="card">Level card</button><button class="btn" data-act="replay">Change question (restart)</button><button class="btn" data-act="home">Leave</button></div>';
+      '<button class="btn" data-act="card">Level card</button><button class="btn" data-act="replay">Change question (restart)</button><button class="btn" data-act="return-lab">Leave workshop</button></div>';
     var f = v.faults.filter(function (x) { return x.id === S.selected; })[0], sheet = document.getElementById('sheet');
     /* Everything the player must see or press sits inside the stage, in view: the close button stays
        pinned at the top of the popup, and the result and the next step are shown with it. */
@@ -2708,7 +2873,7 @@ progress { width:100%; height:16px; accent-color:var(--acid); }
     if (S.screen === 'pipe' && can3d()) return render3d();
     if (W3) { W3.dispose(); W3 = null; }
     document.body.classList.remove('playing');
-    var fn = { home: home, card: card, iface: iface, pipe: pipe, done: done, notebook: notebook, academy: academy, exam: exam }[S.screen] || home;
+    var fn = { home: home, card: card, iface: iface, pipe: pipe, done: done, notebook: notebook, academy: academy, exam: exam, lab:labScreen, "lab-summary":labSummary, "tool-room":toolRoom }[S.screen] || home;
     app.innerHTML = fn(); drawMaps();
   }
 
@@ -2744,15 +2909,28 @@ progress { width:100%; height:16px; accent-color:var(--acid); }
   }
 
   function handle(actName, id) {
+    if(actName==='all-labs')return beginLabs(academyBank());
+    if(actName==='replay-labs')return beginLabs(academyBank(),true);
+    if(actName==='filtered-labs')return beginLabs(filteredBank());
+    if(actName==='topic'){S.academyLevel=id;S.search='';S.screen='academy';render();window.scrollTo(0,0);return;}
+    if(actName==='next-lab')return nextLab();
+    if(actName==='lab-answer'&&S.screen==='lab'&&!S.labCorrect){var n=Number(id);if(!Number.isInteger(n)||n<0||n>2)return;S.labCorrect=n===S.labTask.correct;S.labMessage=S.labCorrect?'Correct — ticket resolved.':'Not quite. Try another action or open the suggested tool.';if(S.labCorrect){S.progress.labs[S.labQuestion.id]=true;saveProgress();}return render();}
+    if(actName==='reveal-lab'){S.labReveal=true;return render();}
+    if(actName==='tools-room'){S.labTool=null;S.screen='tool-room';render();window.scrollTo(0,0);return;}
+    if(actName==='lab-tool')return openTool(id);
+    if(actName==='tool-close'){S.labTool=null;return render();}
+    if(actName==='workshop'&&S.screen==='lab'&&!S.busy){S.workshop=true;S.busy=true;startGame(S.missionId).then(function(){S.busy=false;S.screen='pipe';render();});return;}
+    if(actName==='return-lab'){S.workshop=false;S.view=null;S.selected=null;S.gate=false;S.conceptOpen=false;S.screen=S.labQuestion?'lab':'home';render();window.scrollTo(0,0);return;}
+    if(actName==='custom-entry'){S.workshop=false;S.labQuestion=null;S.missionId=S.academyLevel!=='all'?S.academyLevel:'practice-pipe';S.questionIndex=0;S.custom=null;S.view=null;S.screen='iface';return render();}
     if(actName==='concept'&&S.screen==='pipe'){S.conceptOpen=true;S.selected=null;S.gate=false;S.last=null;return render();}
     if(actName==='concept-choice'&&S.conceptOpen)return chooseConcept(id);
     if(actName==='concept-reset'&&S.conceptOpen){S.conceptOrder=[];S.conceptMessage='';return render();}
-    if(actName==='deploy'&&!S.conceptDone){S.conceptOpen=true;S.gate=false;S.selected=null;return render();}
+    if(actName==='deploy'&&!S.conceptDone&&!S.workshop){S.conceptOpen=true;S.gate=false;S.selected=null;return render();}
 
-    if (actName === 'academy') { if(S.busy)return; S.screen='academy';return render(); }
-    if (actName === 'question') return startQuestion(academyBank().find(function(q){return q.id===id;}));
-    if (actName === 'random-question') {var pool=filteredBank();return startQuestion(shuffle(pool.filter(function(q){return !played(q);}))[0]||shuffle(pool)[0]);}
-    if (actName === 'next-question') {var bank=academyBank(),i=bank.findIndex(function(q){return q.missionId===S.missionId&&q.index===S.questionIndex;});return startQuestion(bank[(i+1)%bank.length]);}
+    if (actName === 'academy') { if(S.busy)return; S.screen='academy';render();window.scrollTo(0,0);return; }
+    if (actName === 'question') {S.labPool=filteredBank();S.labReplay=false;S.labSeen=[];return startQuestion(academyBank().find(function(q){return q.id===id;}));}
+    if (actName === 'random-question') {var pool=filteredBank();S.labPool=pool;S.labReplay=false;S.labSeen=[];return startQuestion(shuffle(pool.filter(function(q){return !labDone(q);}))[0]||shuffle(pool)[0]);}
+    if (actName === 'next-question') {S.labPool=academyBank();S.labReplay=false;S.labSeen=[];var bank=academyBank(),i=bank.findIndex(function(q){return q.missionId===S.missionId&&q.index===S.questionIndex;});return startQuestion(bank[(i+1)%bank.length]);}
     if (actName === 'exam-start') return startExam(filteredBank());
     if (actName === 'exam-retry') return startExam(S.exam.missed);
     if (actName === 'exam-answer' && S.screen==='exam' && S.exam.choice===null) {var x=S.exam,n=Number(id),q=x.items[x.index];if(!q||!Number.isInteger(n)||n<0||n>=x.options.length)return;x.choice=n;var correct=x.options[n]===q.answer;if(correct)x.correct++;else x.missed.push(q);S.progress.exams[q.id]=correct;saveProgress();return render();}
@@ -2796,6 +2974,7 @@ progress { width:100%; height:16px; accent-color:var(--acid); }
   app.addEventListener('change',function(e){if(e.target.id==='req'){var f=document.getElementById('custom-fields'),active=e.target.value==='custom';f.hidden=!active;document.getElementById('own-question').required=active;document.getElementById('own-answer').required=active;}});
   app.addEventListener('submit', function (e) {
     e.preventDefault();
+    if(e.target.getAttribute('data-form')==='lab-tool'&&(S.screen==='lab'||S.screen==='tool-room')){S.toolA=document.getElementById('tool-a').value;S.toolB=document.getElementById('tool-b').value;S.toolResult=Lab.run(S.labTool,S.toolA,S.toolB);var old=document.querySelector('.tool-output');if(old)old.textContent=S.toolResult;return;}
     if(S.screen==='academy'&&e.target.getAttribute('data-form')==='filter'){S.academyLevel=document.getElementById('academy-level').value;S.search=document.getElementById('academy-search').value.trim();return render();}
     if (S.busy || S.screen !== 'iface' || e.target.getAttribute('data-form') !== 'send') return;
     var selectedValue=document.getElementById('req').value;

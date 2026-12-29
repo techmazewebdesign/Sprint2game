@@ -12,6 +12,7 @@ const out = [
   '<div id="app"></div>',
   '<script>\n' + read('engine/sim.js') + '</script>',
   '<script>\n' + read('data/missions.js') + '</script>',
+  '<script>\n' + read('data/engineer.js') + '</script>',
   '<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>',
   '<script>\n' + read('client/nav.js') + '</script>',
   '<script>\n' + read('client/world3d.js') + '</script>',
