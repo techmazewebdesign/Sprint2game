@@ -8,7 +8,8 @@ function stock(p,r){return r==='parts'?p.parts:p.resources[r];}
 function adjust(p,r,n){if(r==='parts')p.parts+=n;else p.resources[r]+=n;}
 function nearestFree(s,x,z){let points=[];for(let i=1;i<s.width;i++)for(let j=1;j<s.height;j++)if(!s.machines.some(m=>Math.hypot(m.x-i,m.z-j)<2)&&Math.hypot(s.crew.x-i,s.crew.z-j)>2&&!Object.values(s.players).some(p=>Math.hypot(p.x-i,p.z-j)<1.5))points.push([i,j]);points.sort((a,b)=>Math.hypot(a[0]-x,a[1]-z)-Math.hypot(b[0]-x,b[1]-z));return points[0];}
 export function migrate(s){
- if(s.version===4)return s;
+ if(s.version===5)return s;
+ if(s.version===4)return upgrade5(s);
  if(s.version===3){return upgrade4(s);}
  if(s.version!==2){s.version=2;s.companies=[];s.market=[];s.districts=[{id:'d1',name:'Asteria Central',x:0,z:0}];s.tradeSerial=0;for(const p of Object.values(s.players)){p.wallet=10;p.parts=0;p.company=null;}}
  s.version=3;s.width=Math.max(s.width,40);s.height=Math.max(s.height,24);s.routes=[];s.deliveries=0;
@@ -21,7 +22,30 @@ export function migrate(s){
  s.events.unshift('Three cities connected by the Asteria Transit Network.');s.events=s.events.slice(0,12);
  return upgrade4(s);
 }
-function upgrade4(s){s.version=4;s.incidents=[];s.incidentSerial=0;s.nextIncident=0;s.civilianRescues=0;for(const p of Object.values(s.players)){p.interior=null;p.vehicle=null;}for(const d of s.districts){d.population=24;d.sheltered=0;d.food=12;d.energy=12;}return s;}
+function upgrade4(s){s.version=4;s.incidents=[];s.incidentSerial=0;s.nextIncident=0;s.civilianRescues=0;for(const p of Object.values(s.players)){p.interior=null;p.vehicle=null;}for(const d of s.districts){d.population=24;d.sheltered=0;d.food=12;d.energy=12;}return upgrade5(s);}
+export const SECTORS=[
+ {id:'asteria',name:'Asteria',kind:'temperate planet',theme:'temperate',export:'food'},
+ {id:'meridian',name:'Meridian Orbital',kind:'orbital station',theme:'orbital',export:'parts'},
+ {id:'kestrel',name:'Kestrel',kind:'desert planet',theme:'desert',export:'ore'},
+ {id:'nereid',name:'Nereid',kind:'ice planet',theme:'ice',export:'energy'},
+ {id:'echo',name:'Echo Array',kind:'satellite',theme:'satellite',export:'parts'}];
+const FLIGHTS=[['asteria','meridian'],['meridian','kestrel'],['meridian','nereid'],['meridian','echo'],['kestrel','nereid']];
+const LOCAL=new Set(['width','height','machines','crew','districts','routes','round','incidents','nextIncident']);
+const sectorId=p=>p?.sector||'asteria';
+function upgrade5(s){
+ s.version=5;s.sectors={};s.spaceDeliveries=0;
+ const layouts={meridian:{width:24,height:22,sites:[['transit',4,4],['habitat',10,5],['generator',16,5],['lab',9,13],['hospital',17,15],['relay',4,16]]},kestrel:{width:36,height:26,sites:[['transit',4,4],['mine',14,8],['refinery',20,8],['generator',14,17],['habitat',26,18],['solar',26,6]]},nereid:{width:32,height:28,sites:[['transit',4,4],['generator',12,6],['greenhouse',20,8],['habitat',10,17],['solar',25,20],['lab',21,15]]},echo:{width:19,height:17,sites:[['transit',4,4],['relay',10,5],['generator',14,11],['lab',6,11]]}};
+ for(const d of SECTORS.slice(1)){let l=layouts[d.id],machines=l.sites.map(([type,x,z],i)=>({id:d.id+'-'+i,type,x,z,progress:i===1?0:2,...(i===0?{city:d.name+' Port'}:{})}));s.sectors[d.id]={width:l.width,height:l.height,machines,crew:{x:l.width-3,z:l.height-3},districts:[{id:d.id+'-city',name:d.name,x:4,z:4,hub:machines[0].id,population:d.id==='echo'?8:36,sheltered:0,food:12,energy:12}],routes:[],round:1,incidents:[],nextIncident:0};}
+ for(const p of Object.values(s.players)){p.sector='asteria';p.spaceCargo=null;p.spaceDeliveries=0;}
+ return s;
+}
+function scoped(root,token){const local=()=>root.sectors[sectorId(root.players[token])]||root;return new Proxy(root,{get(t,k){return LOCAL.has(k)?local()[k]:t[k];},set(t,k,v){if(LOCAL.has(k))local()[k]=v;else t[k]=v;return true;}});}
+function localSector(s,id){return s.sectors[id]||null;}
+function connected(a,b){return FLIGHTS.some(([x,y])=>x===a&&y===b||x===b&&y===a);}
+function port(s,p){return s.machines.find(m=>m.type==='transit'&&m.progress===2&&dist(p,m)<=2.35);}
+function localPlayers(s,p){return Object.values(s.players).filter(q=>sectorId(q)===sectorId(p));}
+function spaceDirectory(s){return SECTORS.map(d=>({...d,connections:FLIGHTS.filter(r=>r.includes(d.id)).map(r=>r.find(x=>x!==d.id)),exports:d.export}));}
+function npcs(s,now){let out=[];for(const d of s.districts.slice(0,5)){const count=Math.min(3,Math.max(1,Math.ceil((d.population||8)/12)));for(let i=0;i<count;i++){const role=['technician','medic','resident'][i],alert=s.incidents.some(v=>v.city===d.id);let target=alert?s.machines.find(m=>m.id===d.hub):s.machines.find(m=>m.type===(role==='medic'?'hospital':role==='technician'?'generator':'habitat'))||s.machines.find(m=>m.id===d.hub);let center=target||d,angle=(Math.floor(now/1500)*.24+i*2.1),x=Math.max(1,Math.min(s.width-1,center.x+Math.cos(angle)*1.75)),z=Math.max(1,Math.min(s.height-1,center.z+Math.sin(angle)*1.75));if(blocked(s,x,z)){x=Math.max(1,Math.min(s.width-1,center.x));z=Math.max(1,Math.min(s.height-1,center.z+2.2));}out.push({id:d.id+'-npc-'+i,role,status:alert?'seeking shelter':role==='medic'?'patrolling clinic':role==='technician'?'inspecting systems':'commuting',x,z});}}return out;}
 const online=(p,now)=>now-p.seen<45000;
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const valid=(s,x,z)=>Number.isFinite(x)&&Number.isFinite(z)&&x>=1&&z>=1&&x<=s.width-1&&z<=s.height-1;
@@ -40,21 +64,22 @@ function tickCities(s,now){
 }
 const append=(s,t)=>{s.events.unshift(t);s.events=s.events.slice(0,12);};
 const ready=s=>s.machines.every(m=>m.progress===2);
-function publicView(s,token,now){let p=Object.hasOwn(s.players,token)?s.players[token]:null;return {version:s.version,incidents:s.incidents,civilianRescues:s.civilianRescues,routes:s.routes,deliveries:s.deliveries,roles:ROLES,companies:s.companies,market:s.market,districts:s.districts,width:s.width,height:s.height,credits:s.credits,rescued:s.rescued,round:s.round,crew:s.crew,machines:s.machines,events:s.events,ready:ready(s),players:Object.values(s.players).filter(p=>online(p,now)).map(({id,role,x,z,interior,vehicle})=>({id,role,x,z,interior,vehicle})),me:p?{id:p.id,role:p.role,x:p.x,z:p.z,seq:p.seq,wallet:p.wallet,parts:p.parts,company:p.company,resources:p.resources,deliveries:p.deliveries,cargo:p.cargo||null,research:p.research||0,interior:p.interior||null,vehicle:p.vehicle||null}:null};}
+function publicView(s,token,now){let p=Object.hasOwn(s.players,token)?s.players[token]:null;return {version:s.version,sector:sectorId(p),sectors:spaceDirectory(s),spaceDeliveries:s.spaceDeliveries,npcs:npcs(s,now),totalOnline:Object.values(s.players).filter(q=>online(q,now)).length,incidents:s.incidents,civilianRescues:s.civilianRescues,routes:s.routes,deliveries:s.deliveries,roles:ROLES,companies:s.companies,market:s.market,districts:s.districts,width:s.width,height:s.height,credits:s.credits,rescued:s.rescued,round:s.round,crew:s.crew,machines:s.machines,events:s.events,ready:ready(s),players:localPlayers(s,p).filter(p=>online(p,now)).map(({id,role,x,z,interior,vehicle})=>({id,role,x,z,interior,vehicle})),me:p?{id:p.id,role:p.role,x:p.x,z:p.z,seq:p.seq,wallet:p.wallet,parts:p.parts,company:p.company,resources:p.resources,deliveries:p.deliveries,cargo:p.cargo||null,research:p.research||0,interior:p.interior||null,vehicle:p.vehicle||null,sector:sectorId(p),spaceCargo:p.spaceCargo||null,spaceDeliveries:p.spaceDeliveries||0}:null};}
 export function apply(s,a,now=Date.now(),makeToken=()=>crypto.randomUUID()){
  migrate(s);
+ const root=s;s=scoped(root,typeof a?.token==='string'?a.token:'');
  const bad=(message,status=400)=>({status,body:{ok:false,message,...(Object.hasOwn(s.players,a?.token)?{view:publicView(s,a.token,now)}:{})}});
  if(!a||typeof a!=='object'||Array.isArray(a))return bad('Invalid action');
  if(a.type==='join'){
   if(typeof a.token==='string'&&Object.hasOwn(s.players,a.token)){let p=s.players[a.token];if(!online(p,now)&&Object.values(s.players).filter(q=>online(q,now)).length>=8)return bad('Station full. Try again shortly.',409);p.seen=now;tickCities(s,now);return {status:200,body:{ok:true,token:a.token,view:publicView(s,a.token,now)}};}
   if(a.token)return bad('Session not found. Start a new engineer.',401);
   if(Object.values(s.players).filter(p=>online(p,now)).length>=8)return bad('Station full. Try again shortly.',409);
-  for(const [k,p] of Object.entries(s.players))if(now-p.seen>7*86400000&&!p.company&&!s.machines.some(m=>m.owner===p.id)&&!s.market.some(l=>l.seller===p.id))delete s.players[k];
+  for(const [k,p] of Object.entries(s.players))if(now-p.seen>7*86400000&&!p.company&&!p.spaceCargo&&!p.cargo&&![...root.machines,...Object.values(root.sectors).flatMap(r=>r.machines)].some(m=>m.owner===p.id)&&!s.market.some(l=>l.seller===p.id))delete s.players[k];
   if(Object.keys(s.players).length>=128)return bad('Pilot roster is full.',409);
   if(!ROLES.includes(a.role))return bad('Choose an engineering role');
   const token=makeToken(),id='ENG-'+String(++s.serial).padStart(3,'0');
   if(!token||Object.hasOwn(s.players,token))return bad('Session unavailable',503);
-  s.players[token]={id,role:a.role,x:2,z:2,seen:now,lastMove:now,lastAction:0,seq:0,wallet:10,parts:0,company:null,resources:{ore:0,energy:0,food:0},deliveries:0,cargo:null,research:0,interior:null,vehicle:null};tickCities(s,now);append(s,id+' joined the station.');
+  s.players[token]={id,role:a.role,x:2,z:2,seen:now,lastMove:now,lastAction:0,seq:0,wallet:10,parts:0,company:null,resources:{ore:0,energy:0,food:0},deliveries:0,cargo:null,research:0,interior:null,vehicle:null,sector:'asteria',spaceCargo:null,spaceDeliveries:0};tickCities(s,now);append(s,id+' joined the station.');
   return {status:200,body:{ok:true,token,view:publicView(s,token,now)}};
  }
  const token=typeof a.token==='string'?a.token:'',p=Object.hasOwn(s.players,token)?s.players[token]:null;
@@ -70,7 +95,22 @@ export function apply(s,a,now=Date.now(),makeToken=()=>crypto.randomUUID()){
  let message='';
  if(p.interior&&!['interiorMove','exitInterior','interiorFix'].includes(a.type))return bad('Exit the interior before doing that.');
  if(p.vehicle&&!['move','dismount'].includes(a.type))return bad('Park or land first.');
- if(a.type==='enterInterior'){
+ if(a.type==='spaceJump'){
+  const dest=SECTORS.find(d=>d.id===a.to),from=sectorId(p);if(!dest||!connected(from,dest.id)||!port(s,p))return bad('Approach an online spaceport and select a connected destination.');
+  const destination=dest.id==='asteria'?root:localSector(root,dest.id);let hub=destination.machines.find(m=>m.type==='transit'&&m.progress===2);if(!hub)return bad('Destination port offline.');
+  let site=[[hub.x+1.35,hub.z],[hub.x-1.35,hub.z],[hub.x,hub.z+1.35],[hub.x,hub.z-1.35]].find(([x,z])=>position(destination,x,z));if(!site)return bad('Destination landing pad is obstructed.');
+  p.sector=dest.id;p.x=site[0];p.z=site[1];p.lastMove=now;message=p.id+' landed at '+dest.name+'.';tickCities(s,now);
+ }else if(a.type==='spaceExport'){
+  const here=SECTORS.find(d=>d.id===sectorId(p));if(!port(s,p)||p.wallet<2||stock(p,here.export)+2>100||now-(p.lastExport||0)<10000)return bad('Approach a spaceport with 2 credits; export terminal cooldown 10 seconds.');
+  p.wallet-=2;adjust(p,here.export,2);p.lastExport=now;message='Purchased two local export units: '+here.export+'.';
+ }else if(a.type==='spaceLoad'){
+  const from=sectorId(p),dest=SECTORS.find(d=>d.id===a.to);if(p.spaceCargo||!dest||!connected(from,dest.id)||!port(s,p)||!RESOURCES.includes(a.resource)||stock(p,a.resource)<2)return bad('Load two resource units for a connected sector at an online spaceport.');
+  adjust(p,a.resource,-2);p.spaceCargo={from,to:dest.id,resource:a.resource,qty:2};message='Interplanetary freight sealed for '+dest.name+'.';
+ }else if(a.type==='spaceDeliver'){
+  const cargo=p.spaceCargo,h=port(s,p);if(!cargo||cargo.to!==sectorId(p)||!h)return bad('Land at the booked destination and approach the port.');
+  let d=s.districts.find(d=>d.hub===h.id)||s.districts[0];if(d&&['food','energy'].includes(cargo.resource))d[cargo.resource]=Math.min(250,(d[cargo.resource]||0)+cargo.qty);
+  p.spaceCargo=null;p.wallet=Math.min(100000,p.wallet+(p.role==='logistics'?6:5));p.spaceDeliveries++;s.spaceDeliveries++;s.credits++;message='Interplanetary delivery accepted: '+cargo.resource+'.';
+ }else if(a.type==='enterInterior'){
   const m=s.machines.find(m=>m.id===a.id);if(!m||dist(p,m)>2.35)return bad('Approach the building entrance.');
   p.interior={id:m.id,x:0,z:5.7};message='Entered '+CATALOG[m.type].name+'. Walk to the control console.';
  }else if(a.type==='interiorMove'){
@@ -106,7 +146,7 @@ export function apply(s,a,now=Date.now(),makeToken=()=>crypto.randomUUID()){
   m.progress++;m.lastEngineer=p.id;message=p.id+(m.progress===2?' restored ':' isolated ')+CATALOG[m.type].name+'.';if(m.progress===2){s.credits+=2;p.wallet=Math.min(100000,p.wallet+(p.role==='systems'?2:1));}
  }else if(a.type==='build'){
   if(!Object.hasOwn(CATALOG,a.machine)||s.machines.length>=MAX_MACHINES)return bad('Blueprint unavailable or station at capacity');
-  const c=CATALOG[a.machine],x=a.x,z=a.z;if(!Number.isInteger(x)||!Number.isInteger(z)||!valid(s,x,z)||dist(p,{x,z})>2.7||dist(s.crew,{x,z})<1.6||s.machines.some(m=>dist(m,{x,z})<2)||Object.values(s.players).some(q=>online(q,now)&&dist(q,{x,z})<1.15))return bad('Choose a clear nearby construction tile');
+  const c=CATALOG[a.machine],x=a.x,z=a.z;if(!Number.isInteger(x)||!Number.isInteger(z)||!valid(s,x,z)||dist(p,{x,z})>2.7||dist(s.crew,{x,z})<1.6||s.machines.some(m=>dist(m,{x,z})<2)||localPlayers(s,p).some(q=>online(q,now)&&dist(q,{x,z})<1.15))return bad('Choose a clear nearby construction tile');
   if(c.private){
    if(!p.company)return bad('Found a company before building private property.');
    if(p.wallet<c.cost)return bad('Not enough personal credits.');
