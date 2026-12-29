@@ -89,3 +89,19 @@ Textured deck and steel surfaces, close-camera lighting and orbital pressure
 bulkheads improve the original 3D geometry. Hold directional controls to walk
 continuously between grid sectors; tap navigation remains available. The original
 90 training cases and mandatory campaign objectives remain unchanged.
+
+### Free movement and extended campaign
+
+The live 3D engineer now uses sub-tile continuous coordinates, diagonal movement,
+swept circle collision with sliding, analog touch joystick, held-key movement
+and drag-to-look camera control. Tap guidance routes over the original facility
+layout without snapping between waypoints. The navigation layout and optional
+2D map retain sectors; direct controls no longer require grid steps.
+
+Two additional sites, Hadal and Tempest, introduce pressure-habitat rescue and
+turbine shutdown, including analog load balancing with timed verification. The
+ten environments have 23 optional discoveries. Existing saved successful
+eight-mission campaigns unlock the new incidents; all 90 training cases remain.
+The graphical update adds original reflected-metal material maps and underwater
+and mountain-generator scenery. The source remains original stylized 3D rather
+than photorealistic scans.
