@@ -5,6 +5,9 @@
 const A=root.RescueAdventure, T=root.THREE, CELL=2;
 const cameraModes=['survey','follow','eye','map'];
 const worlds={
+ dispatch:{sky:0x101d25,fog:0x263e35,floor:0x536d58,alternate:0x304f43,wall:0x526d61,trim:0x8ff3b0,metal:0x47655c,light:0xc9ffe0,accent:0x8ff3b0,architecture:'Echo • dispatch command and observation gallery'},
+ junction:{sky:0x15122b,fog:0x262343,floor:0x595076,alternate:0x423e61,wall:0x676386,trim:0xdfc2ff,metal:0x515875,light:0xe9d8ff,accent:0xdfc2ff,architecture:'Nexus • research graph junction and tool laboratory'},
+ collective:{sky:0x201c24,fog:0x483337,floor:0x785859,alternate:0x513f48,wall:0x795b60,trim:0xfca8a0,metal:0x615263,light:0xffe1cf,accent:0xfca8a0,architecture:'Horizon • megacenter worker bays and resource allocation core'},
  ocean:{sky:0x061924,fog:0x15434b,floor:0x4f6b70,alternate:0x3c5960,wall:0x496b72,trim:0x55e1dc,metal:0x536d76,light:0xa8e5e3,accent:0x55e1dc,architecture:'Hadal • submerged pressure chambers and pump assemblies'},
  wind:{sky:0x8da3b6,fog:0xa2b4c0,floor:0x6b737a,alternate:0x505c63,wall:0x65727a,trim:0xf2ce86,metal:0x647580,light:0xffe6c6,accent:0xf2ce86,architecture:'Tempest • mountain turbine and generator hall'},
  studio:{sky:0x151c29,fog:0x253147,floor:0x876f66,alternate:0x715b58,wall:0x5c5364,trim:0xfab9a2,metal:0x4c566c,light:0xffe0c9,accent:0xfab9a2,architecture:'Interview studio • desks & feedback consoles'},
