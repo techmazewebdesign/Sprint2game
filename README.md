@@ -120,3 +120,17 @@ There are 43 optional discoveries. Two additional credits are earned for an
 emergency containment. Existing saved missions are migrated on resume.
 The 3D models and material maps are procedural original assets, not photographic
 scans. Mobile rendering remains deliberately lightweight.
+
+### Field Camera Edition
+Third-person and survey views now follow the engineer, with adjustable
+elevation and zoom rather than a static whole-facility composition. Survey
+and third person use cutaway walls; first person retains enclosed interiors.
+Drag to orbit/tilt, pinch or use +/- to zoom, and use Center to reset.
+The live minimap shows the engineer, active system markers, gates, rescue
+beacons, exit and the planned route; Full map fits the entire facility, and
+the local map supports drag-to-pan and tap-to-navigate. Movement controls stay
+ahead of emergency panels on small screens. All ten machine cores have
+expanded layouts and the articulated engineer and rescue crew use an original
+fabric, joint and helmet material atlas. A redundant pressure crisis requires
+a second repair at the backup relay. Mobile rendering preserves batching,
+updates maps at a lower rate, and adapts resolution to actual frame times.
