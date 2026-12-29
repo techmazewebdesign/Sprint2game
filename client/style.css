@@ -125,3 +125,38 @@ table.rows th, table.rows td { text-align: left; padding: 4px 8px; border-bottom
 .exam-title { font-family:var(--text); font-weight:700; font-size:clamp(1.35rem,4vw,2.4rem); text-shadow:none; line-height:1.3; letter-spacing:0; color:var(--ink); }
 .correct-option,.correct-option:disabled { background:var(--acid); color:var(--line); opacity:1; }
 progress { width:100%; height:16px; accent-color:var(--acid); }
+
+
+/* World maps and concept checkpoints. Route previews are projected from the real walkable layouts. */
+.world-preview {border:1px solid var(--zone); border-radius:10px;overflow:hidden;background:#101b28;min-width:0;}
+.world-map {display:block;width:100%;height:auto;max-height:230px;object-fit:contain;}
+.world-caption {padding:10px 12px;display:flex;flex-direction:column;gap:2px;color:white;background:#101b28;}
+.world-caption strong {font-size:1.04rem;color:var(--zone);font-weight:700;}
+.world-caption span {font-size:.82rem;color:#c5d3e2;}
+.mcard {border:2px solid var(--zone,#6d507b);gap:10px;}
+.mcard .world-preview {margin:-8px -8px 0;}
+.mcard .eyebrow {color:var(--zone);}
+.mcard h3 {color:var(--ink);font-family:var(--text);font-size:1.15rem;font-weight:700;letter-spacing:0;}
+.mission-brief {padding:12px 14px;border:1px solid var(--zone);border-radius:8px;display:flex;flex-direction:column;gap:7px;background:#1a2030;}
+.mission-brief .eyebrow,.concept-panel .eyebrow {color:var(--zone);}
+.concept-question {font-size:1.15rem;font-weight:700;}
+.concept-steps {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;}
+.concept-steps>div {border:1px solid var(--zone);border-radius:7px;min-height:75px;padding:8px;background:#141d2a;overflow-wrap:anywhere;display:flex;flex-direction:column;justify-content:center;gap:5px;font-size:.88rem;}
+.concept-steps small {color:var(--zone);font-size:.70rem;font-weight:700;}
+.concept-options .btn {border-color:var(--zone);font-size:.94rem;line-height:1.45;overflow-wrap:anywhere;}
+.concept-options.evidence .btn {background:#123d34;}
+.concept-options.route .btn {background:#1b3659;}
+.concept-options.meter .btn,.concept-options.audit .btn {background:#382951;}
+.concept-options.authorize .btn {background:#513334;}
+.concept-options.order .btn {background:#343e40;}
+.concept-options .btn:hover {color:#fff;filter:brightness(1.35);}
+.metric-cells {display:flex;gap:7px;flex-wrap:wrap;}
+.metric-cells span {width:40px;height:40px;display:grid;place-items:center;border-radius:6px;border:1px solid var(--zone);font-size:1.4rem;}
+.hit-cell {background:#216344;color:#e0ffe8;}
+.miss-cell {background:#552833;color:#ffd9e2;}
+.route-node {display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+.route-node span {padding:8px;border:1px solid var(--zone);border-radius:7px;font-size:.8rem;}
+.route-node i {width:12px;height:2px;background:var(--zone);}
+.stage {border-color:var(--zone,var(--line));}
+.btn:disabled {opacity:.55;cursor:not-allowed;}
+@media(max-width:700px){.concept-steps{grid-template-columns:1fr;}.concept-steps>div{min-height:43px;}.world-map{max-height:180px;}.playing .hud{gap:4px;}.playing .hud .btn{min-height:44px;}}

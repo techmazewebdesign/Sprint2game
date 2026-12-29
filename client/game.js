@@ -4,7 +4,7 @@
   'use strict';
   var Sim = window.PipelineSim, Missions = window.PipelineMissions;
   var app = document.getElementById('app');
-  var S = { screen: 'home', online: false, missionId: null, gameId: null, local: null, view: null, selected: null, last: null, busy: false, questionIndex: 0, custom: null, academyLevel: 'all', search: '', exam: null, progress: loadProgress() };
+  var S = { screen: 'home', online: false, missionId: null, gameId: null, local: null, view: null, selected: null, last: null, busy: false, questionIndex: 0, custom: null, conceptOpen:false, conceptDone:false, conceptChoices:[], conceptOrder:[], conceptMessage:'', academyLevel: 'all', search: '', exam: null, progress: loadProgress() };
 
   function loadProgress() {
     var p = { stars: {}, keywords: [], coins: 0, questions: {}, exams: {}, hints: true, difficulty: 'junior' };
@@ -35,6 +35,7 @@
     S.view = Sim.view(m, S.local);
   }
   function startGame(id) {
+    S.conceptOpen=false; S.conceptDone=false; S.conceptOrder=[]; S.conceptMessage=''; S.conceptChoices=[];
     S.missionId = id; S.selected = null; S.last = null; S.gameId = null; S.local = null;
     if (!S.online || S.questionIndex || S.custom) { S.online = false; startLocal(id); return Promise.resolve(); }
     return call('POST', 'api/games', { missionId: id, difficulty: wantDiff() }).then(function (j) {
@@ -168,6 +169,53 @@
     return h+'<p>Question '+(x.index+1)+' / '+total+' · '+x.correct+' correct</p><progress max="'+total+'" value="'+x.index+'" aria-label="Exam progress"></progress><p class="eyebrow">'+esc(q.level)+'</p><h1 class="exam-title">'+esc(q.question)+'</h1><div class="stack">'+x.options.map(function(a,i){return '<button class="btn wide'+(x.choice!==null&&a===q.answer?' correct-option':'')+'" data-act="exam-answer" data-id="'+i+'"'+(x.choice!==null?' disabled':'')+'>'+esc(a)+'</button>';}).join('')+'</div>'+(x.choice!==null?'<div role="status" class="say '+(x.options[x.choice]===q.answer?'good':'bad')+'"><b>'+(x.options[x.choice]===q.answer?'Correct!':'Not quite.')+'</b> '+esc(q.answer)+'</div><button class="btn primary" data-act="exam-next">'+(x.index+1===total?'See results':'Next question')+'</button>':'')+'<button class="btn" data-act="academy">End exam and return to library</button></section>';
   }
   function startExam(items) {if(!items.length)return;S.exam={items:shuffle(items),index:0,correct:0,missed:[],choice:null,options:[]};S.exam.options=examOptions(S.exam.items[0]);S.screen='exam';render();}
+
+  function worldMap(m) {
+    var w=Missions.worldProfile(m);
+    return '<div class="world-preview '+esc(w.kind)+'" style="--zone:'+esc(w.accent)+'"><canvas class="world-map" data-map="'+esc(m.id)+'" width="520" height="210" aria-label="'+esc(w.layoutName)+'"></canvas><div class="world-caption"><strong>'+esc(w.name)+'</strong><span>'+esc(w.layoutName)+'</span></div></div>';
+  }
+  function drawMaps() {
+    app.querySelectorAll('canvas[data-map]').forEach(function(c){
+      var m=Missions.byId(c.dataset.map);if(!m)return;var w=Missions.worldProfile(m),ctx=c.getContext('2d'),pts=m.layout.points,proj=pts.map(function(p){return [p[0]-.62*p[2],.29*p[0]+.43*p[2]-.95*p[1]];});
+      var minX=Math.min.apply(null,proj.map(function(p){return p[0];})),maxX=Math.max.apply(null,proj.map(function(p){return p[0];})),minY=Math.min.apply(null,proj.map(function(p){return p[1];})),maxY=Math.max.apply(null,proj.map(function(p){return p[1];}));
+      var scale=Math.min((c.width-80)/Math.max(1,maxX-minX),(c.height-62)/Math.max(1,maxY-minY)),cx=(c.width-(maxX-minX)*scale)/2,cy=(c.height-(maxY-minY)*scale)/2;
+      function pos(i){return [cx+(proj[i][0]-minX)*scale,cy+(proj[i][1]-minY)*scale];}
+      var grad=ctx.createLinearGradient(0,0,c.width,c.height);grad.addColorStop(0,w.background);grad.addColorStop(1,w.wall);ctx.fillStyle=grad;ctx.fillRect(0,0,c.width,c.height);
+      ctx.strokeStyle=w.line;ctx.lineWidth=1;for(var j=0;j<c.width;j+=24){ctx.beginPath();ctx.moveTo(j,0);ctx.lineTo(j-100,c.height);ctx.stroke();}for(var j=0;j<c.height;j+=24){ctx.beginPath();ctx.moveTo(0,j);ctx.lineTo(c.width,j);ctx.stroke();}
+      // Elevation legs and real route projected from the navigation geometry.
+      pts.forEach(function(p,i){if(p[1]>0){var q=pos(i);ctx.strokeStyle=w.metal;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(q[0],q[1]);ctx.lineTo(q[0],q[1]+p[1]*.95*scale);ctx.stroke();}});
+      for(var i=1;i<pts.length;i++){var a=pos(i-1),b=pos(i);ctx.lineCap='round';ctx.strokeStyle=w.metal;ctx.lineWidth=13;ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke();ctx.strokeStyle=w.accent;ctx.lineWidth=4;ctx.setLineDash(pts[i][1]!==pts[i-1][1]?[5,4]:[]);ctx.stroke();ctx.setLineDash([]);}
+      m.layout.stationAt.forEach(function(pi,i){var pp=pos(pi);ctx.fillStyle=w.background;ctx.strokeStyle=w.accent;ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(pp[0],pp[1],8,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.fillStyle='#fff';ctx.font='bold 10px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(i+1),pp[0],pp[1]);});
+    });
+  }
+  function conceptButton(m){var e=Missions.exhibit(m);return '<button class="btn concept-btn '+(S.conceptDone?'used':'primary')+'" data-act="concept">'+(S.conceptDone?'✓ Concept checkpoint complete':'Concept checkpoint: '+esc(e.stationName))+'</button>';}
+  function ensureConcept(m){if(!S.conceptChoices.length){var c=Missions.checkpoint(m);S.conceptChoices=shuffle(c.choices.map(function(_,i){return i;}));}}
+  function conceptPanel(m){
+    ensureConcept(m);
+    var w=Missions.worldProfile(m),e=Missions.exhibit(m),c=Missions.checkpoint(m);
+    var h='<div class="stack concept-panel" style="--zone:'+esc(w.accent)+'"><p class="eyebrow">'+esc(w.name)+' · '+esc(e.stationName)+'</p><h2>'+esc(c.title)+'</h2><p class="concept-question">'+esc(m.requestText)+'</p>';
+    if(S.conceptDone)return h+'<div role="status" class="say good"><b>Checkpoint cleared.</b> '+esc(c.correctExplanation||'')+' '+esc(e.answer)+'</div><div class="concept-steps">'+e.steps.map(function(t,i){return '<div><small>'+['INPUT','PROCESS','RESULT'][i]+'</small>'+esc(t)+'</div>';}).join('')+'</div><button class="btn primary" data-act="closesheet">Return to the mission</button></div>';
+    h+='<p>'+esc(c.prompt)+'</p>';
+    if(c.type==='order'){
+      h+='<div class="concept-steps order-slots">'+[0,1,2].map(function(i){return '<div><small>'+['1 · INPUT','2 · PROCESS','3 · RESULT'][i]+'</small>'+(S.conceptOrder[i]===undefined?'Select module':esc(c.choices[S.conceptOrder[i]]))+'</div>';}).join('')+'</div>';
+    }else if(c.type==='meter'){
+      var total=m.request.topic.indexOf('recall')>=0?4:5;
+      h+='<div class="metric-cells" aria-label="Three matching evidence items out of '+total+'">'+Array.from({length:total},function(_,i){return '<span class="'+(i<3?'hit-cell':'miss-cell')+'">'+(i<3?'✓':'×')+'</span>';}).join('')+'</div>';
+    }else if(c.type==='route'){h+='<div class="route-node"><span>Request</span><i></i><span>Switch junction</span><i></i><span>Choose station</span></div>';}
+    h+='<div class="stack concept-options '+esc(c.type)+'">'+S.conceptChoices.filter(function(i){return c.type!=='order'||S.conceptOrder.indexOf(i)<0;}).map(function(i){return '<button class="btn wide" data-act="concept-choice" data-id="'+i+'">'+esc(c.choices[i])+'</button>';}).join('')+'</div>';
+    if(S.conceptMessage)h+='<p class="say warn" role="status">'+esc(S.conceptMessage)+'</p>';
+    if(c.type==='order'&&S.conceptOrder.length)h+='<button class="btn" data-act="concept-reset">Reset modules</button>';
+    return h+'</div>';
+  }
+  function chooseConcept(id){
+    var m=mission(),c=Missions.checkpoint(m),n=Number(id);if(!Number.isInteger(n)||n<0||n>=c.choices.length||S.conceptDone)return;
+    if(c.type==='order'){
+      if(S.conceptOrder.indexOf(n)>=0)return;S.conceptOrder.push(n);
+      if(S.conceptOrder.length===c.expected.length){S.conceptDone=S.conceptOrder.every(function(i,k){return i===c.expected[k];});if(!S.conceptDone){S.conceptOrder=[];S.conceptMessage='Not in data-flow order yet. Start with the input, then the operation, then the result.';}}
+    }else{S.conceptDone=n===c.expected[0];if(!S.conceptDone)S.conceptMessage='Not the right match. Read the question and inspect another option.';}
+    if(S.conceptDone)S.conceptMessage='';return render();
+  }
+
   function home() {
     var demo = Missions.byId('rag-restore-source');
     var h = header() + '<section class="stack"><p class="eyebrow">A learning game built from the Sprint 2 material</p><h1>Clear the pipeline before deploy</h1>' +
@@ -175,11 +223,11 @@
       '<div class="row"><button class="btn primary" data-act="open" data-id="practice-pipe">How the game works<small>A one-minute practice pipe</small></button>' +
       '<button class="btn" data-act="open" data-id="rag-restore-source">Play Level 2<small>RAG: restore the source</small></button>' +
       '<button class="btn primary" data-act="academy">Question library &amp; exam<small>'+academyBank().length+' questions · '+esc(progressText())+'</small></button><button class="btn" data-act="notebook">Field notebook<small>' + S.progress.keywords.length + ' keywords collected</small></button></div></section>';
-    h += '<div class="scene" aria-hidden="true">' + pipeSvg(demo, Sim.view(demo, Sim.createGame(demo, 'preview')), false) + '</div>';
+    h += '<p class="lede">Explore six distinct 3D environments. Every question unlocks a concept checkpoint with its own learning exhibit.</p>';
     h += '<section class="stack"><h2>Levels</h2><div class="missions">';
     Missions.list.forEach(function (m) {
-      h += '<div class="panel mcard"><span class="eyebrow">' + esc(m.scenario) + '</span><h3>' + esc(m.title) + '</h3>' +
-        '<p>' + esc(m.card.mission) + '</p><span class="stars" aria-label="' + (S.progress.stars[m.id] || 0) + ' of 3 team stars">' + starText(S.progress.stars[m.id] || 0) + '</span>' +
+      h += '<div class="panel mcard" style="--zone:'+esc(Missions.worldProfile(m).accent)+'">'+worldMap(m)+'<span class="eyebrow">' + esc(m.scenario) + '</span><h3>' + esc(m.title) + '</h3>' +
+        '<p>' + esc(Missions.worldProfile(m).subtitle) + '</p><span class="stars" aria-label="' + (S.progress.stars[m.id] || 0) + ' of 3 team stars">' + starText(S.progress.stars[m.id] || 0) + '</span>' +
         '<button class="btn" data-act="open" data-id="' + esc(m.id) + '">Open the level card</button></div>';
     });
     Missions.locked.forEach(function (m) {
@@ -191,7 +239,7 @@
   function card() {
     var m = mission(), c = m.card;
     return header() + '<section class="panel stack"><p class="eyebrow">Level card \u00b7 ' + esc(m.scenario) + '</p><h1>' + esc(m.title) + '</h1>' +
-      '<dl class="card"><dt>About</dt><dd>' + esc(c.about) + '</dd><dt>Mission</dt><dd>' + esc(c.mission) + '</dd><dt>What to fix</dt><dd>' + esc(c.fix) + '</dd>' +
+      worldMap(m)+'<dl class="card"><dt>About</dt><dd>' + esc(c.about) + '</dd><dt>Mission</dt><dd>' + esc(c.mission) + '</dd><dt>What to fix</dt><dd>' + esc(c.fix) + '</dd>' +
       '<dt>As a team</dt><dd>' + esc(c.team) + '</dd><dt>Solo</dt><dd>' + esc(c.solo) + '</dd><dt>Topics</dt><dd>' + esc(c.topics) + '</dd></dl>' +
       (m.guided ? '' : '<div class="stack"><h3>Difficulty</h3><div class="row" role="group" aria-label="Difficulty">' +
         Object.keys(Sim.DIFFICULTIES).map(function (k) { return '<button class="btn' + (S.progress.difficulty === k ? ' primary' : '') + '" data-act="diff" data-id="' + k + '" aria-pressed="' + (S.progress.difficulty === k) + '">' + Sim.DIFFICULTIES[k].label + '</button>'; }).join('') +
@@ -203,8 +251,8 @@
     var m = mission();
     var base=Missions.byId(S.missionId);
     return header() + '<section class="panel stack"><p class="eyebrow">The entrance \u00b7 ' + esc(m.scenario) + '</p><h1>The question enters here</h1>' +
-      '<p class="lede">' + esc(m.ticket) + '</p><form class="iface" data-form="send"><label for="req">Question</label>' +
-      '<select id="req" name="question">' + Missions.questionList(base).map(function(q,i){return '<option value="'+i+'"'+(!S.custom&&i===S.questionIndex?' selected':'')+'>'+esc(q.text)+'</option>';}).join('') + '<option value="custom"'+(S.custom?' selected':'')+'>Write your own question…</option></select><div class="stack" id="custom-fields"'+(S.custom?'':' hidden')+'><label for="own-question">Your question</label><input id="own-question" maxlength="240" value="'+esc(S.custom?S.custom.question:'')+'" placeholder="Type a question"><label for="own-answer">Your reference answer</label><textarea id="own-answer" maxlength="1000" rows="4" placeholder="Type the answer from your notes">'+esc(S.custom?S.custom.answer:'')+'</textarea><p class="lede">Offline custom mode uses the answer you supply; it never invents or verifies new facts.</p></div><p class="lede">Choose any authored training question or write your own. The level’s repair scenario stays the same.</p><div class="row"><button class="btn primary" type="submit">Send the question and follow it in</button><button type="button" class="btn" data-act="academy">All questions</button><button type="button" class="btn" data-act="card">Back</button></div></form></section>';
+      '<p class="lede">' + esc(Missions.worldProfile(m).subtitle) + '</p>'+worldMap(m)+'<form class="iface" data-form="send"><label for="req">Question</label>' +
+      '<select id="req" name="question">' + Missions.questionList(base).map(function(q,i){return '<option value="'+i+'"'+(!S.custom&&i===S.questionIndex?' selected':'')+'>'+esc(q.text)+'</option>';}).join('') + '<option value="custom"'+(S.custom?' selected':'')+'>Write your own question…</option></select><div class="stack" id="custom-fields"'+(S.custom?'':' hidden')+'><label for="own-question">Your question</label><input id="own-question" maxlength="240" value="'+esc(S.custom?S.custom.question:'')+'" placeholder="Type a question"><label for="own-answer">Your reference answer</label><textarea id="own-answer" maxlength="1000" rows="4" placeholder="Type the answer from your notes">'+esc(S.custom?S.custom.answer:'')+'</textarea><p class="lede">Offline custom mode uses the answer you supply; it never invents or verifies new facts.</p></div><p class="lede">Choose any authored training question or write your own. The question changes the concept exhibit and checkpoint; the level teaches its own repair scenario.</p><div class="row"><button class="btn primary" type="submit">Send the question and follow it in</button><button type="button" class="btn" data-act="academy">All questions</button><button type="button" class="btn" data-act="card">Back</button></div></form></section>';
   }
 
   function faultPanel(f) {
@@ -254,8 +302,9 @@
   function gatePanel(m, v) {
     var h = '<div class="stack"><h2>Deploy gate</h2><p><b>Question: </b>'+esc(m.requestText)+'</p><p class="say '+(v.answer.bad?'bad':'good')+'"><b>Pipeline answer: </b>'+esc(v.answer.text)+'</p>';
     v.checklist.forEach(function (c) { h += '<div class="check' + (c.pass ? ' pass' : '') + '"><span>' + esc(c.label) + '</span><span>' + esc(c.value) + '</span></div>'; });
+    h += '<div class="check'+(S.conceptDone?' pass':'')+'"><span>Question checkpoint</span><span>'+(S.conceptDone?'Passed':'Required')+'</span></div>'+conceptButton(m);
     h += '<div class="row"><button class="btn" data-act="rerun">Rerun: ' + esc(m.rerunText.charAt(0).toLowerCase() + m.rerunText.slice(1)) + '</button><button class="btn" data-act="evaluate">Run the evaluation</button>' +
-      '<button class="btn primary" data-act="deploy">Open the gate and deploy</button></div>';
+      '<button class="btn primary" data-act="deploy"'+(S.conceptDone?'':' disabled')+'>Open the gate and deploy</button></div>';
     [['Rerun', v.rerun], ['Evaluation', v.evaluation]].forEach(function (p) {
       if (!p[1]) return;
       h += '<table class="rows"><caption class="eyebrow" style="text-align:left">' + p[0] + '</caption><tr><th>Case</th><th>Got</th><th>Expected</th><th></th></tr>';
@@ -270,13 +319,13 @@
     var f = v.faults.filter(function (x) { return x.id === S.selected; })[0];
     var h = header() + '<section class="hud"><div><p class="eyebrow">' + esc(m.scenario) + '</p><h2>' + esc(m.title) + '</h2></div>' +
       '<div class="row"><span class="stat">Pressure ' + v.pressure + '</span><div class="bar" role="img" aria-label="Pressure ' + v.pressure + ' of 100"><i style="width:' + v.pressure + '%"></i></div>' +
-      '<span class="stat">Coins ' + v.coins + '</span><span class="stat">' + esc(v.difficulty.label) + '</span>' + (v.difficulty.hints ? '<button class="btn" data-act="hints">Hints: ' + (S.progress.hints ? 'on' : 'off') + '</button>' : '') + '<button class="btn" data-act="card">Level card</button>' + (S.flat ? '<button class="btn" data-act="flat">3D view</button>' : '') + '<button class="btn" data-act="home">Leave</button></div></section>';
-    h += '<div class="scene">' + pipeSvg(m, v, true) + '</div>';
+      '<span class="stat">Coins ' + v.coins + '</span><span class="stat">' + esc(v.difficulty.label) + '</span>' + (v.difficulty.hints ? '<button class="btn" data-act="hints">Hints: ' + (S.progress.hints ? 'on' : 'off') + '</button>' : '') + '<button class="btn" data-act="card">Level card</button><button class="btn" data-act="replay">Change question (restart)</button>' + (S.flat ? '<button class="btn" data-act="flat">3D view</button>' : '') + '<button class="btn" data-act="home">Leave</button></div></section>';
+    h += worldMap(m)+'<div class="scene">' + pipeSvg(m, v, true) + '</div><div class="row">'+conceptButton(m)+'</div>';
     h += '<div aria-live="polite" class="stack">';
     if (S.last) h += '<p class="say ' + S.last.tone + '">' + esc(S.last.text) + '</p>';
     if (v.status === 'paused') h += '<div class="note stack"><b>Pressure ran out. Nothing is lost.</b><p>' + esc(v.pauseHint || '') + '</p><div class="row"><button class="btn primary" data-act="continue">Continue</button></div></div>';
     else if (hintsOn(m, v)) h += '<p class="note"><b>Next: </b>' + esc(f ? coachFor(f, v) : v.coach) + '</p>';
-    h += '</div><div class="grid2"><section class="panel">' + (f ? faultPanel(f) : overviewPanel(m, v)) + '</section><section class="panel">' + gatePanel(m, v) + '</section></div>';
+    h += '</div><div class="grid2"><section class="panel">' + (S.conceptOpen?conceptPanel(m):f ? faultPanel(f) : overviewPanel(m, v)) + '</section><section class="panel">' + gatePanel(m, v) + '</section></div>';
     return h;
   }
 
@@ -321,14 +370,14 @@
   function setPrompt(text) {
     var b = document.getElementById('actbtn'); if (!b) return;
     S.prompt = text || '';
-    b.textContent = S.prompt; b.hidden = !S.prompt || !!S.selected || !!S.gate;
+    b.textContent = S.prompt; b.hidden = !S.prompt || !!S.selected || !!S.gate || !!S.conceptOpen;
   }
   function render3d() {
     var m = mission(), v = S.view;
-    if (!W3 || W3.missionId !== m.id || !document.getElementById('view3d')) {
+    if (!W3 || W3.missionId !== m.id || W3.questionKey!==m.requestText || !document.getElementById('view3d')) {
       if (W3) { W3.dispose(); W3 = null; }
       app.innerHTML = header() + '<section class="hud" id="hud"></section>' +
-        '<div class="stage" id="stage"><div id="view3d"></div><div class="where" id="where" hidden></div>' +
+        '<div class="stage zone-'+esc(Missions.worldProfile(m).kind)+'" id="stage" style="--zone:'+esc(Missions.worldProfile(m).accent)+'"><div id="view3d"></div><div class="where" id="where" hidden></div>' +
         '<div class="zoom"><button class="btn" data-act="zoomin" aria-label="Zoom in">+</button><button class="btn" data-act="zoomout" aria-label="Zoom out">\u2212</button></div><div class="joy" id="joy" aria-hidden="true"><i></i></div><button class="btn primary act" id="actbtn" data-act="interact" hidden></button>' +
         '<div class="toast stack" id="toast" aria-live="polite" hidden></div><div class="sheet" id="sheet" hidden></div></div><div id="below" class="stack"></div>';
       document.body.classList.add('playing');
@@ -337,18 +386,19 @@
         W3 = window.World3D.create(document.getElementById('view3d'), m, {
           onPrompt: setPrompt,
           onView: function (name) { S.viewName = name; render(); },
-          onFault: function (id) { S.selected = id; S.gate = false; S.last = null; render(); },
-          onGate: function () { S.gate = true; S.selected = null; S.last = null; render(); },
+          onFault: function (id) { S.conceptOpen=false; S.selected = id; S.gate = false; S.last = null; render(); },
+          onGate: function () { S.conceptOpen=false; S.gate = true; S.selected = null; S.last = null; render(); },
+          onConcept: function(){handle('concept');},
           onStation: function (i) { var w = document.getElementById('where'); if (!w) return; w.hidden = i < 0; if (i >= 0) w.textContent = (i === 0 ? 'Entrance: ' : i === m.stations.length - 1 ? '' : 'Station ' + i + ': ') + m.stations[i]; }
         }, document.getElementById('joy'));
-        W3.missionId = m.id; S.viewName = 'follow';
+        W3.missionId = m.id; W3.questionKey=m.requestText; S.viewName = 'follow';
       } catch (e) { S.flat = true; W3 = null; return render(); }
     }
-    W3.update(v); W3.focus(S.selected);
+    W3.update(v,S.conceptDone); W3.focus(S.selected);
     document.getElementById('hud').innerHTML = '<div><p class="eyebrow">' + esc(m.scenario) + '</p><h2>' + esc(m.title) + '</h2></div>' +
       '<div class="row"><span class="stat">Pressure ' + v.pressure + '</span><div class="bar" role="img" aria-label="Pressure ' + v.pressure + ' of 100"><i style="width:' + v.pressure + '%"></i></div>' +
       '<span class="stat">Coins ' + v.coins + '</span><span class="stat">' + esc(v.difficulty.label) + '</span><button class="btn" data-act="mapview">View: ' + ({ follow: 'Follow', high: 'High', map: 'Map' }[S.viewName || 'follow']) + '</button>' + (v.difficulty.hints ? '<button class="btn" data-act="hints">Hints: ' + (S.progress.hints ? 'on' : 'off') + '</button>' : '') +
-      '<button class="btn" data-act="card">Level card</button><button class="btn" data-act="home">Leave</button></div>';
+      '<button class="btn" data-act="card">Level card</button><button class="btn" data-act="replay">Change question (restart)</button><button class="btn" data-act="home">Leave</button></div>';
     var f = v.faults.filter(function (x) { return x.id === S.selected; })[0], sheet = document.getElementById('sheet');
     /* Everything the player must see or press sits inside the stage, in view: the close button stays
        pinned at the top of the popup, and the result and the next step are shown with it. */
@@ -356,21 +406,21 @@
     var next = v.status === 'paused'
       ? '<div class="note stack"><b>Pressure ran out. Nothing is lost.</b><p>' + esc(v.pauseHint || '') + '</p><div class="row"><button class="btn primary" data-act="continue">Continue</button></div></div>'
       : hintsOn(m, v) ? '<p class="note"><b>Next: </b>' + esc(f ? coachFor(f, v) : v.coach) + '</p>' : '';
-    var open = !!f || !!S.gate, finished = f && f.status === 'fixed' && f.review && f.review.answered;
+    var open = !!f || !!S.gate || S.conceptOpen, finished = f && f.status === 'fixed' && f.review && f.review.answered;
     sheet.hidden = !open;
     sheet.innerHTML = !open ? '' :
-      '<div class="sheethead"><b>' + (f ? (f.type === 'leak' ? 'Leak' : 'Leftover') : 'Deploy gate') + '</b>' +
+      '<div class="sheethead"><b>' + (S.conceptOpen?'Concept checkpoint': f ? (f.type === 'leak' ? 'Fault' : 'Blockage') : 'Deploy gate') + '</b>' +
       '<button class="btn' + (finished ? ' primary' : '') + '" data-act="closesheet">' + (finished ? 'Done. Back to the pipes' : 'Close') + '</button></div>' +
-      '<div class="stack">' + say + next + (f ? faultPanel(f) : gatePanel(m, v)) + '</div>';
+      '<div class="stack">' + say + next + (S.conceptOpen ? conceptPanel(m) : f ? faultPanel(f) : gatePanel(m, v)) + '</div>';
     /* keep the next thing to do in view: the evidence and repairs after a tool, the review after a fix */
     var anchor = !f ? null : f.status === 'fixed' ? (f.review && !f.review.answered ? sheet.querySelector('#anchor-review') : null)
       : f.evidence.length && S.last ? sheet.querySelector('#anchor-last') : null;
     if (anchor) sheet.scrollTop = Math.max(0, anchor.offsetTop - 64);
-    else if (open && (S.sheetFor !== (S.selected || 'gate') || (f && f.status === 'fixed'))) sheet.scrollTop = 0;
-    S.sheetFor = open ? (S.selected || 'gate') : null;
+    else if (open && (S.sheetFor !== (S.conceptOpen?'concept':S.selected || 'gate') || (f && f.status === 'fixed'))) sheet.scrollTop = 0;
+    S.sheetFor = open ? (S.conceptOpen?'concept':S.selected || 'gate') : null;
     var toast = document.getElementById('toast');
     toast.hidden = open || (!say && !next); toast.innerHTML = open ? '' : say + next;
-    var b = '<p class="say"><b>Current question: </b>'+esc(m.requestText)+'<br><b>Pipeline answer: </b>'+esc(v.answer.text)+'</p><div class="row quick-actions" aria-label="Accessible station controls">' + v.faults.map(function(f){return '<button class="btn" data-act="select" data-id="'+esc(f.id)+'">'+esc(f.label)+(f.status==='fixed'?' ✓':'')+'</button>';}).join('') + '<button class="btn primary" data-act="gate">Deploy gate</button></div><p class="lede">Move with W A S D or the arrow keys, or the stick on a touch screen. Drag to turn the camera, Q and R also turn it. Press E or the yellow button to use a ladder, the lift, a fault or the gate. M or the View button switches between follow, high and map views. Scroll, or use + and \u2212, to zoom. Anything standing between the camera and you turns see-through.</p>' +
+    var b = '<section class="mission-brief" style="--zone:'+esc(Missions.worldProfile(m).accent)+'"><p class="eyebrow">'+esc(Missions.worldProfile(m).name)+'</p><h3>'+esc(Missions.exhibit(m).stationName)+' · '+esc(Missions.checkpoint(m).title)+'</h3><p class="say"><b>Current question: </b>'+esc(m.requestText)+'<br><b>Pipeline answer: </b>'+esc(v.answer.text)+'</p></section><div class="row quick-actions" aria-label="Accessible station controls">'+conceptButton(m) + v.faults.map(function(f){return '<button class="btn" data-act="select" data-id="'+esc(f.id)+'">'+esc(f.label)+(f.status==='fixed'?' ✓':'')+'</button>';}).join('') + '<button class="btn primary" data-act="gate">Deploy gate</button></div><p class="lede">Move with W A S D or the arrow keys, or the stick on a touch screen. Drag to turn the camera, Q and R also turn it. Press E or the yellow button to use a ladder, the lift, a fault or the gate. M or the View button switches between follow, high and map views. Scroll, or use + and \u2212, to zoom. Anything standing between the camera and you turns see-through.</p>' +
       '<div class="row"><button class="btn" data-act="flat">Use the flat view instead</button></div>';
     document.getElementById('below').innerHTML = b;
     setPrompt(S.prompt);
@@ -381,7 +431,7 @@
     if (W3) { W3.dispose(); W3 = null; }
     document.body.classList.remove('playing');
     var fn = { home: home, card: card, iface: iface, pipe: pipe, done: done, notebook: notebook, academy: academy, exam: exam }[S.screen] || home;
-    app.innerHTML = fn();
+    app.innerHTML = fn(); drawMaps();
   }
 
   /* ---------- acting ---------- */
@@ -416,6 +466,11 @@
   }
 
   function handle(actName, id) {
+    if(actName==='concept'&&S.screen==='pipe'){S.conceptOpen=true;S.selected=null;S.gate=false;S.last=null;return render();}
+    if(actName==='concept-choice'&&S.conceptOpen)return chooseConcept(id);
+    if(actName==='concept-reset'&&S.conceptOpen){S.conceptOrder=[];S.conceptMessage='';return render();}
+    if(actName==='deploy'&&!S.conceptDone){S.conceptOpen=true;S.gate=false;S.selected=null;return render();}
+
     if (actName === 'academy') { if(S.busy)return; S.screen='academy';return render(); }
     if (actName === 'question') return startQuestion(academyBank().find(function(q){return q.id===id;}));
     if (actName === 'random-question') {var pool=filteredBank();return startQuestion(shuffle(pool.filter(function(q){return !played(q);}))[0]||shuffle(pool)[0]);}
@@ -432,16 +487,16 @@
       if (S.view && S.view.missionId === S.missionId && S.view.status !== 'deployed' && S.view.difficulty.id === wantDiff()) { S.screen = 'pipe'; return render(); }
       S.screen = 'iface'; return render();
     }
-    if (actName === 'replay') { S.view = null; S.screen = 'iface'; return render(); }
+    if (actName === 'replay') { S.conceptOpen=false; S.view = null; S.screen = 'iface'; return render(); }
     if (actName === 'hints') { S.progress.hints = !S.progress.hints; saveProgress(); return render(); }
-    if (actName === 'select') { S.selected = id || null; S.gate = false; S.last = null; return render(); }
-    if (actName === 'gate') { S.gate = true; S.selected = null; S.last = null; return render(); }
-    if (actName === 'closegate' || actName === 'closesheet') { S.gate = false; S.selected = null; return render(); }
+    if (actName === 'select') { S.conceptOpen=false; S.selected = id || null; S.gate = false; S.last = null; return render(); }
+    if (actName === 'gate') { S.conceptOpen=false; S.gate = true; S.selected = null; S.last = null; return render(); }
+    if (actName === 'closegate' || actName === 'closesheet') { S.conceptOpen=false; S.gate = false; S.selected = null; return render(); }
     if (actName === 'interact') { if (W3) W3.interact(); return; }
     if (actName === 'mapview') { if (W3) { S.viewName = W3.cycleView(); render(); } return; }
     if (actName === 'zoomin' || actName === 'zoomout') { if (W3) W3.zoom(actName === 'zoomin' ? 0.8 : 1.25); return; }
     if (actName === 'diff') { if (Sim.DIFFICULTIES[id]) { S.progress.difficulty = id; saveProgress(); } return render(); }
-    if (actName === 'flat') { S.flat = !S.flat; S.selected = null; S.gate = false; return render(); }
+    if (actName === 'flat') { S.conceptOpen=false; S.flat = !S.flat; S.selected = null; S.gate = false; return render(); }
     if (actName === 'tool') return send({ type: 'tool', faultId: S.selected, toolId: id });
     if (actName === 'repair') return send({ type: 'repair', faultId: S.selected, repairId: id });
     if (actName === 'review') return send({ type: 'review', faultId: S.selected, option: Number(id) });
@@ -458,7 +513,7 @@
     }
   });
   window.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && S.screen === 'pipe' && (S.selected || S.gate)) { e.preventDefault(); handle('closesheet'); }
+    if (e.key === 'Escape' && S.screen === 'pipe' && (S.selected || S.gate || S.conceptOpen)) { e.preventDefault(); handle('closesheet'); }
   });
   app.addEventListener('change',function(e){if(e.target.id==='req'){var f=document.getElementById('custom-fields'),active=e.target.value==='custom';f.hidden=!active;document.getElementById('own-question').required=active;document.getElementById('own-answer').required=active;}});
   app.addEventListener('submit', function (e) {

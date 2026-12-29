@@ -7,7 +7,11 @@ cause, prove it, and open the deploy gate. There are no app scenarios.
 
 Includes the practice pipe and all five numbered levels: LangChain chains, RAG foundations, RAG integration, RAG evaluation, and function calling. Pick from 90 authored training questions, repair faults, answer reviews, rerun and evaluate. The Question Library includes searchable model answers, random missions, a randomized exam with missed-question retries, and per-question progress saved locally. Custom missions use a learner-supplied reference answer, not live AI generation. The questions are practice content, not an official exam bank. Solo only; the simulation does not call real AI services or tools. Touch controls and a flat-view fallback are available.
 
-## The 3D world
+## The 3D worlds
+
+Six original worlds use different routes and machinery: a training dock, assembly factory, vertical knowledge archive, search transit network, evaluation observatory, and tool-control vault. A concept exhibit is selected from the current question and placed at the relevant station. Complete the interactive checkpoint, then repair and evaluate the pipeline to deploy. The factory uses an ordering puzzle; the archive uses evidence selection; transit uses routing; evaluation uses score calibration and answer auditing; the vault uses response authorization. Route previews use real navigation geometry.
+
+## Controls and shared simulation
 
 The play screen is a real 3D environment (Three.js r128, bundled in client/vendor):
 glass pipes with blue and gold rings, curved elbows, hub junctions, walkways inside the

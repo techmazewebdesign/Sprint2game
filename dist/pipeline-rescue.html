@@ -130,6 +130,41 @@ table.rows th, table.rows td { text-align: left; padding: 4px 8px; border-bottom
 .exam-title { font-family:var(--text); font-weight:700; font-size:clamp(1.35rem,4vw,2.4rem); text-shadow:none; line-height:1.3; letter-spacing:0; color:var(--ink); }
 .correct-option,.correct-option:disabled { background:var(--acid); color:var(--line); opacity:1; }
 progress { width:100%; height:16px; accent-color:var(--acid); }
+
+
+/* World maps and concept checkpoints. Route previews are projected from the real walkable layouts. */
+.world-preview {border:1px solid var(--zone); border-radius:10px;overflow:hidden;background:#101b28;min-width:0;}
+.world-map {display:block;width:100%;height:auto;max-height:230px;object-fit:contain;}
+.world-caption {padding:10px 12px;display:flex;flex-direction:column;gap:2px;color:white;background:#101b28;}
+.world-caption strong {font-size:1.04rem;color:var(--zone);font-weight:700;}
+.world-caption span {font-size:.82rem;color:#c5d3e2;}
+.mcard {border:2px solid var(--zone,#6d507b);gap:10px;}
+.mcard .world-preview {margin:-8px -8px 0;}
+.mcard .eyebrow {color:var(--zone);}
+.mcard h3 {color:var(--ink);font-family:var(--text);font-size:1.15rem;font-weight:700;letter-spacing:0;}
+.mission-brief {padding:12px 14px;border:1px solid var(--zone);border-radius:8px;display:flex;flex-direction:column;gap:7px;background:#1a2030;}
+.mission-brief .eyebrow,.concept-panel .eyebrow {color:var(--zone);}
+.concept-question {font-size:1.15rem;font-weight:700;}
+.concept-steps {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;}
+.concept-steps>div {border:1px solid var(--zone);border-radius:7px;min-height:75px;padding:8px;background:#141d2a;overflow-wrap:anywhere;display:flex;flex-direction:column;justify-content:center;gap:5px;font-size:.88rem;}
+.concept-steps small {color:var(--zone);font-size:.70rem;font-weight:700;}
+.concept-options .btn {border-color:var(--zone);font-size:.94rem;line-height:1.45;overflow-wrap:anywhere;}
+.concept-options.evidence .btn {background:#123d34;}
+.concept-options.route .btn {background:#1b3659;}
+.concept-options.meter .btn,.concept-options.audit .btn {background:#382951;}
+.concept-options.authorize .btn {background:#513334;}
+.concept-options.order .btn {background:#343e40;}
+.concept-options .btn:hover {color:#fff;filter:brightness(1.35);}
+.metric-cells {display:flex;gap:7px;flex-wrap:wrap;}
+.metric-cells span {width:40px;height:40px;display:grid;place-items:center;border-radius:6px;border:1px solid var(--zone);font-size:1.4rem;}
+.hit-cell {background:#216344;color:#e0ffe8;}
+.miss-cell {background:#552833;color:#ffd9e2;}
+.route-node {display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+.route-node span {padding:8px;border:1px solid var(--zone);border-radius:7px;font-size:.8rem;}
+.route-node i {width:12px;height:2px;background:var(--zone);}
+.stage {border-color:var(--zone,var(--line));}
+.btn:disabled {opacity:.55;cursor:not-allowed;}
+@media(max-width:700px){.concept-steps{grid-template-columns:1fr;}.concept-steps>div{min-height:43px;}.world-map{max-height:180px;}.playing .hud{gap:4px;}.playing .hud .btn{min-height:44px;}}
 </style>
 <div id="app"></div>
 <script>
@@ -1470,9 +1505,38 @@ progress { width:100%; height:16px; accent-color:var(--acid); }
     result.questions.push({text:question.trim(),request:{topic:topic,source:'notes',chunk:'whole',original:true}});
     return withQuestion(result,result.questions.length-1);
   }
+  // Distinct spaces and concept exhibits. Simulation rules and question IDs remain stable.
+  var worldProfiles = {"practice-pipe":{"name":"Training Dock","kind":"dock","subtitle":"Learn the controls in a compact workshop.","background":"#0d2136","ground":"#243a50","wall":"#203e56","line":"#102a41","accent":"#66edda","metal":"#34617b","light":"#a5eaff","warm":"#ffce87","floor":"#24475c","connection":"tube","layoutName":"Training loop"},"chains-reconnect":{"name":"Chain Assembly Works","kind":"factory","subtitle":"Walk through a modular assembly line. Link the input, processing and output modules.","background":"#172b39","ground":"#243842","wall":"#314752","line":"#1c3038","accent":"#ffbd55","metal":"#525f65","light":"#95dce9","warm":"#ffbc65","floor":"#354a56","connection":"conveyor","layoutName":"Two-deck switchback"},"rag-restore-source":{"name":"The Knowledge Archive","kind":"archive","subtitle":"Climb from document intake through shelves, vector crystals and the retrieval stacks.","background":"#102c30","ground":"#163b38","wall":"#205049","line":"#11332e","accent":"#5ef2af","metal":"#417365","light":"#b9ffdd","warm":"#f5db99","floor":"#24554b","connection":"tube","layoutName":"Three-floor archive tower"},"rag-route-repair":{"name":"Search Transit Network","kind":"transit","subtitle":"Navigate a network of raised tracks, routing junctions and search platforms.","background":"#101c3e","ground":"#1b2b50","wall":"#25395d","line":"#132440","accent":"#5ecaff","metal":"#4763a2","light":"#8ecbf9","warm":"#ffabef","floor":"#283958","connection":"rail","layoutName":"Elevated zigzag route"},"eval-calibrate":{"name":"Evaluation Observatory","kind":"observatory","subtitle":"Ascend past evidence panels, scoring instruments and the calibration chamber.","background":"#201439","ground":"#2c2348","wall":"#3f2a59","line":"#291c40","accent":"#e7afff","metal":"#735e9f","light":"#ccb7ff","warm":"#ffc98d","floor":"#40315e","connection":"bridge","layoutName":"Ascending instrument spiral"},"tools-guardrails":{"name":"Tool Control Vault","kind":"vault","subtitle":"Descend through the input checkpoint, execution cells and authorization shields.","background":"#291a1c","ground":"#382626","wall":"#503b38","line":"#302321","accent":"#ff785f","metal":"#84645b","light":"#ffd19d","warm":"#f7cf71","floor":"#473937","connection":"vault","layoutName":"Descending secure corridor"}};
+  var worldLayouts = {"chains-reconnect":{"points":[[-22,0,9],[-10,0,9],[2,0,9],[14,0,9],[14,0,-3],[2,0,-3],[2,6,-3],[-10,6,-3],[-22,6,-3],[-22,6,-15]],"stationAt":[0,1,2,3,4,5,7,8,9],"lifts":[5]},"rag-route-repair":{"points":[[-16,0,16],[-16,0,4],[-4,0,4],[-4,0,-8],[8,0,-8],[8,8,-8],[8,8,4],[20,8,4],[20,8,-8],[32,8,-8]],"stationAt":[0,1,2,3,4,6,7,8,9],"lifts":[4]},"eval-calibrate":{"points":[[-18,0,10],[-6,0,10],[-6,0,-2],[6,0,-2],[6,8,-2],[6,8,10],[18,8,10],[18,16,10],[18,16,-2],[6,16,-2],[-6,16,-2]],"stationAt":[0,1,2,3,5,6,8,9,10],"lifts":[6]},"tools-guardrails":{"points":[[-24,8,-10],[-12,8,-10],[0,8,-10],[12,8,-10],[12,0,-10],[12,0,2],[0,0,2],[-12,0,2],[-12,0,14],[0,0,14]],"stationAt":[0,1,2,3,5,6,7,8,9],"lifts":[3]}};
+  var conceptExhibits = {"practice-pipe":{"token":{"shape":"tiles","station":1,"steps":["Sentence","Token units","Model input"]},"prompt":{"shape":"document","station":0,"steps":["Question","Instruction","Prompt"]},"chain":{"shape":"modules","station":2,"steps":["Input","Processing steps","Output"]},"model":{"shape":"core","station":3,"steps":["Messages","Language model","Response"]}},"chains-reconnect":{"prompt":{"shape":"document","station":1,"steps":["Question and variables","Fill prompt template","Rendered prompt"]},"system-prompt":{"shape":"document","station":1,"steps":["Question and variables","Fill prompt template","Rendered prompt"]},"chain":{"shape":"modules","station":2,"steps":["Runnable input","Compose components","Runnable output"]},"lcel":{"shape":"modules","station":2,"steps":["Runnable input","Compose components","Runnable output"]},"invoke":{"shape":"modules","station":2,"steps":["Runnable input","Compose components","Runnable output"]},"parser":{"shape":"schema","station":3,"steps":["Raw model output","Parse and validate","Structured fields"]},"structured":{"shape":"schema","station":3,"steps":["Raw model output","Parse and validate","Structured fields"]},"memory":{"shape":"memory","station":4,"steps":["Current conversation","Select relevant context","Next-turn context"]},"state":{"shape":"memory","station":4,"steps":["Current conversation","Select relevant context","Next-turn context"]},"context-window":{"shape":"memory","station":4,"steps":["Current conversation","Select relevant context","Next-turn context"]},"model":{"shape":"core","station":2,"steps":["Messages","Model inference","Generated tokens"]},"llm":{"shape":"core","station":2,"steps":["Messages","Model inference","Generated tokens"]},"temperature":{"shape":"core","station":2,"steps":["Messages","Model inference","Generated tokens"]},"hallucination":{"shape":"check","station":7,"steps":["Generated claim","Check evidence","Supported response"]},"determinism":{"shape":"calculator","station":6,"steps":["Validated inputs","Deterministic calculation","Exact result"]}},"rag-restore-source":{"overlap":{"shape":"chunks","station":2,"steps":["Full document","Split and preserve boundaries","Context chunks"]},"chunk":{"shape":"chunks","station":2,"steps":["Full document","Split and preserve boundaries","Context chunks"]},"fixed":{"shape":"chunks","station":2,"steps":["Full document","Split and preserve boundaries","Context chunks"]},"size":{"shape":"chunks","station":2,"steps":["Full document","Split and preserve boundaries","Context chunks"]},"recursive":{"shape":"chunks","station":2,"steps":["Full document","Split and preserve boundaries","Context chunks"]},"ingestion":{"shape":"archive","station":1,"steps":["Source files","Load and clean","Approved documents"]},"clean":{"shape":"archive","station":1,"steps":["Source files","Load and clean","Approved documents"]},"kb":{"shape":"archive","station":1,"steps":["Source files","Load and clean","Approved documents"]},"embeddings":{"shape":"vectors","station":3,"steps":["Text chunks","Embed as vectors","Similarity candidates"]},"cosine":{"shape":"vectors","station":3,"steps":["Text chunks","Embed as vectors","Similarity candidates"]},"vector-db":{"shape":"database","station":4,"steps":["Vectors and IDs","Index with metadata","Searchable records"]},"metadata":{"shape":"database","station":4,"steps":["Vectors and IDs","Index with metadata","Searchable records"]},"index":{"shape":"database","station":4,"steps":["Vectors and IDs","Index with metadata","Searchable records"]},"topk":{"shape":"rank","station":5,"steps":["Query","Rank matching chunks","Top candidates"]},"bm25":{"shape":"rank","station":5,"steps":["Query","Rank matching chunks","Top candidates"]},"hybrid":{"shape":"rank","station":5,"steps":["Query","Rank matching chunks","Top candidates"]},"rag":{"shape":"document","station":6,"steps":["Retrieved evidence","Supply source context","Grounded generation"]},"ground":{"shape":"document","station":6,"steps":["Retrieved evidence","Supply source context","Grounded generation"]},"rag-training":{"shape":"document","station":6,"steps":["Retrieved evidence","Supply source context","Grounded generation"]}},"rag-route-repair":{"rewrite":{"shape":"modules","station":1,"steps":["Original question","Preserve intent","Query variants"]},"multi-query":{"shape":"modules","station":1,"steps":["Original question","Preserve intent","Query variants"]},"routing":{"shape":"route","station":2,"steps":["Request and constraints","Select workflow","Relevant branch"]},"linden-access":{"shape":"route","station":2,"steps":["Request and constraints","Select workflow","Relevant branch"]},"retriever":{"shape":"vectors","station":3,"steps":["Query","Search candidates","Retrieved chunks"]},"hybrid":{"shape":"vectors","station":3,"steps":["Query","Search candidates","Retrieved chunks"]},"dense-sparse":{"shape":"vectors","station":3,"steps":["Query","Search candidates","Retrieved chunks"]},"filter":{"shape":"database","station":3,"steps":["Query filters","Select records","Matching evidence"]},"sql-vectors":{"shape":"database","station":3,"steps":["Query filters","Select records","Matching evidence"]},"supabase":{"shape":"database","station":3,"steps":["Query filters","Select records","Matching evidence"]},"rerank":{"shape":"rank","station":4,"steps":["Candidate documents","Rank by relevance","Best evidence first"]},"context":{"shape":"archive","station":5,"steps":["Relevant snippets","Build context","Grounded prompt"]},"linden-rag":{"shape":"archive","station":5,"steps":["Relevant snippets","Build context","Grounded prompt"]},"citations":{"shape":"check","station":7,"steps":["Answer claim","Match source or abstain","Cited response"]},"no-evidence":{"shape":"check","station":7,"steps":["Answer claim","Match source or abstain","Cited response"]}},"eval-calibrate":{"precision":{"shape":"metrics","station":3,"steps":["Retrieved chunks","Count relevant chunks","Relevant / retrieved"]},"precision-example":{"shape":"metrics","station":3,"steps":["Retrieved chunks","Count relevant chunks","Relevant / retrieved"]},"recall":{"shape":"metrics","station":3,"steps":["Reference evidence","Count recovered evidence","Recovered / required"]},"recall-example":{"shape":"metrics","station":3,"steps":["Reference evidence","Count recovered evidence","Recovered / required"]},"faithfulness":{"shape":"check","station":5,"steps":["Generated claims","Verify against context","Supported claims"]},"faith-relevance":{"shape":"check","station":5,"steps":["Generated claims","Verify against context","Supported claims"]},"judge":{"shape":"check","station":5,"steps":["Generated claims","Verify against context","Supported claims"]},"relevance":{"shape":"rank","station":5,"steps":["Question and answer","Assess direct relevance","Relevance score"]},"golden":{"shape":"archive","station":1,"steps":["Verified cases","Separate test dataset","Expected outcomes"]},"benchmark":{"shape":"archive","station":1,"steps":["Verified cases","Separate test dataset","Expected outcomes"]},"heldout":{"shape":"archive","station":1,"steps":["Verified cases","Separate test dataset","Expected outcomes"]},"top1":{"shape":"rank","station":2,"steps":["Ranked candidates","Check first k","Hit or miss"]},"top3":{"shape":"rank","station":2,"steps":["Ranked candidates","Check first k","Hit or miss"]},"regression":{"shape":"modules","station":6,"steps":["Known failing case","Repair and rerun","Regression result"]},"patch-fix":{"shape":"modules","station":6,"steps":["Known failing case","Repair and rerun","Regression result"]},"debug-eval":{"shape":"modules","station":6,"steps":["Known failing case","Repair and rerun","Regression result"]},"eval-cost":{"shape":"calculator","station":7,"steps":["Quality and runtime","Measure metrics","Evaluation report"]},"ragas":{"shape":"calculator","station":7,"steps":["Quality and runtime","Measure metrics","Evaluation report"]}},"tools-guardrails":{"tools":{"shape":"schema","station":3,"steps":["Tool request","Validate arguments","Validated call"]},"tool-schema":{"shape":"schema","station":3,"steps":["Tool request","Validate arguments","Validated call"]},"pydantic":{"shape":"schema","station":3,"steps":["Tool request","Validate arguments","Validated call"]},"validation":{"shape":"schema","station":3,"steps":["Tool request","Validate arguments","Validated call"]},"autonomous":{"shape":"network","station":4,"steps":["Structured request","Authorized interface","Tool response"]},"mcp":{"shape":"network","station":4,"steps":["Structured request","Authorized interface","Tool response"]},"mcp-server":{"shape":"network","station":4,"steps":["Structured request","Authorized interface","Tool response"]},"api":{"shape":"network","station":4,"steps":["Structured request","Authorized interface","Tool response"]},"post":{"shape":"network","station":4,"steps":["Structured request","Authorized interface","Tool response"]},"langgraph":{"shape":"route","station":2,"steps":["Workflow state","Run a node","Choose next edge"]},"langgraph-state":{"shape":"route","station":2,"steps":["Workflow state","Run a node","Choose next edge"]},"nodes-edges":{"shape":"route","station":2,"steps":["Workflow state","Run a node","Choose next edge"]},"sql":{"shape":"database","station":3,"steps":["Normalized record","Constraint or query","Database result"]},"duplicate":{"shape":"database","station":3,"steps":["Normalized record","Constraint or query","Database result"]},"guardrails":{"shape":"shield","station":6,"steps":["Proposed action or answer","Check policy and evidence","Allow, clarify or block"]},"human":{"shape":"shield","station":6,"steps":["Proposed action or answer","Check policy and evidence","Allow, clarify or block"]},"guardrails-app":{"shape":"shield","station":6,"steps":["Proposed action or answer","Check policy and evidence","Allow, clarify or block"]},"citation-guard":{"shape":"shield","station":6,"steps":["Proposed action or answer","Check policy and evidence","Allow, clarify or block"]},"linden-cost":{"shape":"calculator","station":4,"steps":["Guest count and verified price","Deterministic arithmetic","Quoted total"]}}};
+  list.forEach(function(m){if(worldLayouts[m.id])m.layout=worldLayouts[m.id];});
+  function worldProfile(m){return worldProfiles[m.id]||worldProfiles['practice-pipe'];}
+  function exhibit(m){
+    var t=m.request.topic, data=(conceptExhibits[m.id]||{})[t]||{shape:'document',station:0,steps:['Question','Reference material','Expected answer']};
+    return Object.assign({},data,{topic:t,title:m.requestText,answer:m.explanations[t],stationName:m.stations[data.station]});
+  }
+  function checkpoint(m){
+    var e=exhibit(m), w=worldProfile(m), base=list.find(function(x){return x.id===m.id;})||m;
+    // Deterministic alternatives from the same level; never invent benchmark scores.
+    var other=questionList(base).filter(function(q){return q.request.topic!==e.topic&&base.explanations[q.request.topic]!==e.answer;});
+    var offset=0;for(var k=0;k<e.topic.length;k++)offset=(offset+e.topic.charCodeAt(k))%Math.max(1,other.length);
+    var distractors=[];for(var j=0;j<other.length&&distractors.length<2;j++){var a=base.explanations[other[(offset+j)%other.length].request.topic];if(a&&distractors.indexOf(a)<0)distractors.push(a);}
+    if(w.kind==='factory'&&e.topic!=='personal-custom')return {type:'order',title:'Assemble the workflow',prompt:'Connect the three modules in the order that data moves through them for this concept.',choices:e.steps.slice(),expected:[0,1,2],answer:e.answer};
+    if(w.kind==='transit'&&e.topic!=='personal-custom'){
+      var right=e.stationName,routeChoices=[right].concat(m.stations.filter(function(s){return s!==right&&s!=='Question'&&s!=='Deploy gate';}).slice(0,2));
+      return {type:'route',title:'Set the routing switch',prompt:'In this training map, which station performs the highlighted operation?',choices:routeChoices,expected:[0],answer:e.answer};
+    }
+    if(w.kind==='observatory'&&['precision','precision-example','recall','recall-example'].indexOf(e.topic)>=0){
+      var isRecall=e.topic.indexOf('recall')>=0;
+      return {type:'meter',title:'Calibrate the instrument',prompt:isRecall?'The reference needs 4 evidence items. Retrieval recovered 3. What is context recall?':'The retriever returned 5 chunks. 3 are relevant. What is simplified context precision?',choices:isRecall?['75%','60%','100%']:['60%','75%','100%'],expected:[0],answer:e.answer,correctExplanation:isRecall?'3 ÷ 4 = 75%.':'3 ÷ 5 = 60%. This is the simple unordered definition.'};
+    }
+    if(w.kind==='observatory')return {type:'audit',title:'Audit the evidence',prompt:'Approve only the answer that addresses the question. The other statements describe different concepts.',choices:[e.answer].concat(distractors),expected:[0],answer:e.answer};
+    if(w.kind==='vault')return {type:'authorize',title:'Authorize the correct response',prompt:'Choose the response that correctly describes the requested tool or guardrail concept before opening the control lock.',choices:[e.answer].concat(distractors),expected:[0],answer:e.answer};
+    return {type:'evidence',title:w.kind==='archive'?'Recover the matching evidence':'Select the matching concept',prompt:'Select the source card that answers this exact question. The other cards contain unrelated material.',choices:[e.answer].concat(distractors),expected:[0],answer:e.answer};
+  }
   // Public level IDs remain stable, so existing saved stars are preserved.
   return {
-    list:list,questionList:questionList,withQuestion:withQuestion,bank:bank,customMission:customMission,
+    list:list,questionList:questionList,withQuestion:withQuestion,bank:bank,customMission:customMission,worldProfile:worldProfile,exhibit:exhibit,checkpoint:checkpoint,
     byId:function(id){return list.find(function(m){return m.id===id;})||null;},locked:[]
   };
 });
@@ -1592,19 +1656,22 @@ progress { width:100%; height:16px; accent-color:var(--acid); }
   }
 
   function create(host, mission, cb, joyEl) {
+    var theme = root.PipelineMissions.worldProfile(mission), exhibit = root.PipelineMissions.exhibit(mission);
+    function hex(v){return parseInt(v.slice(1),16);}
+    var COL = {glass:hex(theme.light),blue:hex(theme.metal),gold:hex(theme.accent),grate:hex(theme.floor),water:hex(theme.accent),sun:hex(theme.warm),suit:0xff7a1a,stone:hex(theme.ground),wall:hex(theme.wall),bad:0xff3b5c,good:0x8cff3c,lump:hex(theme.metal),ink:0x0b0618};
     var nav = Nav.build(mission.layout), disposed = false, raf = 0, clock = new THREE.Clock();
     var renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(Math.min(root.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(Math.min(root.devicePixelRatio || 1, 1.65));
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.outputEncoding = THREE.sRGBEncoding;
     renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
     host.appendChild(renderer.domElement);
-    renderer.domElement.setAttribute('aria-label', 'The 3D pipe world');
+    renderer.domElement.setAttribute('aria-label', theme.name+' 3D world'); renderer.domElement.dataset.world=theme.kind; renderer.domElement.dataset.concept=exhibit.shape;
     renderer.domElement.style.touchAction = 'none';
 
     var scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x0c0719);
-    scene.fog = new THREE.Fog(0x0c0719, 34, 105);
+    scene.background = new THREE.Color(hex(theme.background));
+    scene.fog = new THREE.Fog(hex(theme.background), 48, 150);
     var camera = new THREE.PerspectiveCamera(55, 1, 0.1, 220);
 
     var M = {
@@ -1619,15 +1686,15 @@ progress { width:100%; height:16px; accent-color:var(--acid); }
       lump: new THREE.MeshStandardMaterial({ color: COL.lump, roughness: 1, flatShading: true })
     };
     var grateTex = canvasTex(128, 256, function (c, w, h) {
-      c.fillStyle = '#262c3a'; c.fillRect(0, 0, w, h);
-      c.fillStyle = '#12161f'; for (var y = 4; y < h; y += 12) for (var x = 4; x < w; x += 12) c.fillRect(x, y, 6, 6);
-      c.strokeStyle = '#ffd23f'; c.lineWidth = 12; c.lineJoin = 'miter';
+      c.fillStyle = theme.floor; c.fillRect(0, 0, w, h);
+      c.fillStyle = theme.line; for (var y = 4; y < h; y += 12) for (var x = 4; x < w; x += 12) c.fillRect(x, y, 6, 6);
+      c.strokeStyle = theme.accent; c.lineWidth = 12; c.lineJoin = 'miter';
       [120, 160].forEach(function (y) { c.beginPath(); c.moveTo(34, y); c.lineTo(64, y + 30); c.lineTo(94, y); c.stroke(); });
-      c.fillStyle = '#e0a93c'; c.fillRect(0, 0, 6, h); c.fillRect(w - 6, 0, 6, h);
+      c.fillStyle = theme.accent; c.fillRect(0, 0, 6, h); c.fillRect(w - 6, 0, 6, h);
     });
     grateTex.wrapS = grateTex.wrapT = THREE.RepeatWrapping;
     var waterImg = canvasTex(128, 128, function (c, w, h) {
-      c.fillStyle = '#0fb6c4'; c.fillRect(0, 0, w, h);
+      c.fillStyle = theme.accent; c.fillRect(0, 0, w, h);
       for (var i = 0; i < 46; i++) { c.strokeStyle = 'rgba(210,255,255,' + (0.25 + Math.random() * 0.5) + ')'; c.lineWidth = 2 + Math.random() * 3;
         var x = Math.random() * w, y = Math.random() * h; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + 10, y + 14, x - 4, y + 30); c.stroke(); }
     });
@@ -1669,8 +1736,8 @@ progress { width:100%; height:16px; accent-color:var(--acid); }
     }
     function sign(text, w, h) {
       var t = canvasTex(256, 96, function (c, cw, ch) {
-        c.fillStyle = '#c9952f'; c.fillRect(0, 0, cw, ch); c.fillStyle = '#f0c45a'; c.fillRect(6, 6, cw - 12, ch - 12);
-        c.fillStyle = '#1a1206'; c.font = '700 44px Bangers, Impact, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.fillStyle = theme.accent; c.fillRect(0, 0, cw, ch); c.fillStyle = theme.background; c.fillRect(6, 6, cw - 12, ch - 12);
+        c.fillStyle = '#f5faff'; c.font = '700 44px Bangers, Impact, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
         c.fillText(text.toUpperCase(), cw / 2, ch / 2 + 3, cw - 24);
       });
       var s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: true })); s.scale.set(w, h, 1); return s;
@@ -1689,12 +1756,12 @@ progress { width:100%; height:16px; accent-color:var(--acid); }
     /* ---------- the room: ground, two walls, graffiti ---------- */
     var box = new THREE.Box3(); nav.pts.forEach(function (p) { box.expandByPoint(V(p)); });
     var centre = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
-    var ground = new THREE.Mesh(new THREE.PlaneGeometry(160, 160), new THREE.MeshStandardMaterial({ color: 0x2a2548, roughness: 0.85, metalness: 0.1 }));
+    var ground = new THREE.Mesh(new THREE.PlaneGeometry(160, 160), new THREE.MeshStandardMaterial({ color: COL.stone, roughness: 0.85, metalness: 0.1 }));
     ground.rotation.x = -Math.PI / 2; ground.position.set(centre.x, GROUND, centre.z); ground.receiveShadow = true; world.add(ground);
     function wallTex(lines) {
       return canvasTex(1024, 512, function (c, w, h) {
-        c.fillStyle = '#3a3166'; c.fillRect(0, 0, w, h);
-        c.strokeStyle = '#2a2350'; c.lineWidth = 4;
+        c.fillStyle = theme.wall; c.fillRect(0, 0, w, h);
+        c.strokeStyle = theme.line; c.lineWidth = 4;
         for (var y = 0; y < h; y += 48) { c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke(); for (var x = (y / 48 % 2) * 64; x < w; x += 128) { c.beginPath(); c.moveTo(x, y); c.lineTo(x, y + 48); c.stroke(); } }
         lines.forEach(function (l) {
           c.save(); c.translate(l.x, l.y); c.rotate(l.rot || 0);
@@ -1709,15 +1776,15 @@ progress { width:100%; height:16px; accent-color:var(--acid); }
         c.restore();
       });
     }
-    var tagA = mission.tag || 'PIPE', tags = mission.wallTags || [];
+    var tagA = theme.kind==='factory'?'ASSEMBLY':theme.kind==='archive'?'ARCHIVE':theme.kind==='transit'?'TRANSIT':theme.kind==='observatory'?'EVALUATION':theme.kind==='vault'?'CONTROL':'TRAINING', tags = mission.wallTags || [];
     function wallA() { return wallTex([
-      { text: tagA, x: 70, y: 210, font: '190px "Rubik Wet Paint", Impact, sans-serif', fill: '#ff3fa4', stroke: '#b6ff3c', lw: 12, rot: -0.06, drip: true },
-      { text: 'MAINTENANCE', x: 80, y: 310, font: '70px Bangers, Impact, sans-serif', fill: '#d8d3ea' },
+      { text: tagA, x: 70, y: 210, font: '190px "Rubik Wet Paint", Impact, sans-serif', fill: theme.accent, stroke: theme.background, lw: 12, rot: -0.06, drip: true },
+      { text: theme.layoutName.toUpperCase(), x: 80, y: 310, font: '70px Bangers, Impact, sans-serif', fill: '#d8d3ea' },
       { text: tags[0] || '', x: 620, y: 150, font: '64px "Permanent Marker", cursive', fill: '#37e0ff', rot: 0.05 },
       { text: tags[1] || '', x: 660, y: 300, font: '64px "Permanent Marker", cursive', fill: '#b6ff3c', rot: -0.06 }]); }
     function wallB() { return wallTex([
-      { text: 'AI PIPELINE', x: 70, y: 170, font: '120px Bangers, Impact, sans-serif', fill: '#d8d3ea' },
-      { text: 'RESCUE', x: 70, y: 300, font: '150px "Rubik Wet Paint", Impact, sans-serif', fill: '#ff3fa4', stroke: '#0b0618', lw: 10, rot: -0.03, drip: true },
+      { text: theme.name.toUpperCase(), x: 70, y: 170, font: '120px Bangers, Impact, sans-serif', fill: '#d8d3ea' },
+      { text: mission.tag || 'TRAINING', x: 70, y: 300, font: '150px "Rubik Wet Paint", Impact, sans-serif', fill: theme.accent, stroke: theme.background, lw: 10, rot: -0.03, drip: true },
       { text: tags[2] || '', x: 640, y: 160, font: '64px "Permanent Marker", cursive', fill: '#ffd23f', rot: -0.05 },
       { text: tags[3] || '', x: 660, y: 320, font: '64px "Permanent Marker", cursive', fill: '#37e0ff', rot: 0.06 }]); }
     var wallH = size.y + 22, wallW = Math.max(size.x, size.z) + 44;
@@ -1726,13 +1793,109 @@ progress { width:100%; height:16px; accent-color:var(--acid); }
     var wB = new THREE.Mesh(new THREE.PlaneGeometry(wallW, wallH), matB); wB.rotation.y = Math.PI / 2; wB.position.set(box.min.x - 9, GROUND + wallH / 2, centre.z); wB.receiveShadow = true; world.add(wB); occluders.push(wB);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { if (disposed) return; matA.map = wallA(); matB.map = wallB(); matA.needsUpdate = matB.needsUpdate = true; });
 
-    scene.add(new THREE.HemisphereLight(0xa99bff, 0x2a1f4a, 1.15));
-    var sun = new THREE.DirectionalLight(0xffd9a0, 1.5);
+    scene.add(new THREE.HemisphereLight(hex(theme.light), COL.stone, 1.65));
+    var sun = new THREE.DirectionalLight(hex(theme.warm), 1.75);
     sun.position.set(centre.x + 22, box.max.y + 34, centre.z + 26); sun.target.position.copy(centre); scene.add(sun.target);
     sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
     var sc = sun.shadow.camera, ext = Math.max(size.x, size.z) / 2 + 14; sc.left = -ext; sc.right = ext; sc.top = ext; sc.bottom = -ext; sc.near = 1; sc.far = 140;
     scene.add(sun);
-    var glow = new THREE.PointLight(0x18d9d0, 2.2, 80); glow.position.set(centre.x, GROUND + 2, centre.z); scene.add(glow);
+    var glow = new THREE.PointLight(COL.water, 2.3, 80); glow.position.set(centre.x, GROUND + 2, centre.z); scene.add(glow);
+
+
+    /* Original procedural machinery, different for every world. */
+    var decorative = new THREE.Group(); world.add(decorative);
+    var completeMat = new THREE.MeshBasicMaterial({color:new THREE.Color(COL.good).convertSRGBToLinear()});
+    var accentMat = new THREE.MeshStandardMaterial({color:COL.gold,emissive:COL.gold,emissiveIntensity:0.6,metalness:0.4,roughness:0.42});
+    var panelMat = new THREE.MeshStandardMaterial({color:COL.blue,metalness:0.55,roughness:0.45});
+    var paleMat = new THREE.MeshStandardMaterial({color:COL.glass,metalness:0.2,roughness:0.45});
+    var baseMat = new THREE.MeshStandardMaterial({color:COL.stone,metalness:0.35,roughness:0.6});
+    var dimMat = new THREE.MeshStandardMaterial({color:hex(theme.background),roughness:0.65});
+    function meshAt(parent,geo,mat,x,y,z){var o=new THREE.Mesh(geo,mat);o.position.set(x,y,z);parent.add(o);return o;}
+    function cube(parent,w,h,d,x,y,z,mat){return meshAt(parent,new THREE.BoxGeometry(w,h,d),mat,x,y,z);}
+    function line3(parent,a,b,r,mat){var av=new THREE.Vector3(a[0],a[1],a[2]),bv=new THREE.Vector3(b[0],b[1],b[2]),d=bv.clone().sub(av);var o=meshAt(parent,new THREE.CylinderGeometry(r,r,d.length(),8),mat,0,0,0);o.position.copy(av).lerp(bv,.5);o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());return o;}
+    function frameArch(at,dir,shape){
+      var g=new THREE.Group(),h=shape==='vault'?2.9:2.55,w=1.92;
+      cube(g,0.22,h,0.28,-w,h/2-1,0,panelMat);cube(g,0.22,h,0.28,w,h/2-1,0,panelMat);cube(g,w*2+0.22,0.22,0.28,0,h-1,0,accentMat);
+      if(shape==='vault'){cube(g,0.42,0.7,0.36,-w,0.25,0,accentMat);cube(g,0.42,0.7,0.36,w,0.25,0,accentMat);}
+      g.position.copy(at);g.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),dir.clone().normalize());world.add(g);
+    }
+    function themedRail(a,b){
+      var d=b.clone().sub(a).normalize(),side=new THREE.Vector3(-d.z,0,d.x);
+      [-1,1].forEach(function(k){var A=a.clone().addScaledVector(side,k*1.03),B=b.clone().addScaledVector(side,k*1.03);flat(A,B,theme.kind==='transit'?.18:.10,a.y+.10,accentMat);
+       if(theme.kind==='observatory'||theme.kind==='vault')flat(A,B,.10,a.y+.82,panelMat);});
+    }
+    function labelBoard(text,subtitle){
+      var t=canvasTex(512,256,function(c,w,h){
+        c.fillStyle=theme.background;c.fillRect(0,0,w,h);c.lineWidth=7;c.strokeStyle=theme.accent;c.strokeRect(4,4,w-8,h-8);
+        c.fillStyle=theme.accent;c.font='700 25px Arial';c.fillText(subtitle,22,39,w-44);
+        c.fillStyle='#f7fbff';c.font='700 32px Arial';
+        var line='',lines=[];text.split(' ').forEach(function(word){var trial=line?line+' '+word:word;if(c.measureText(trial).width>w-48&&line){lines.push(line);line=word;}else line=trial;});if(line)lines.push(line);
+        lines.slice(0,4).forEach(function(l,i){c.fillText(l,22,84+i*42,w-44);});
+      });
+      var o=new THREE.Sprite(new THREE.SpriteMaterial({map:t,depthTest:true}));o.scale.set(4.5,2.25,1);return o;
+    }
+    function books(g,x,y,z){
+      cube(g,2.5,3.8,.46,x,y+1.9,z,baseMat);[-1.2,1.2].forEach(function(o){cube(g,.13,3.8,.80,x+o,y+1.9,z,panelMat);});
+      for(var row=0;row<3;row++){cube(g,2.5,.1,.84,x,y+row*.88,z,panelMat);
+        for(var col=0;col<5;col++){var ht=.46+((col+row)%3)*.10;cube(g,.27,ht,.56,x-.92+col*.44,y+row*.88+.07+ht/2,z,col%3===0?accentMat:col%3===1?paleMat:panelMat);}
+      }
+    }
+    function stationProp(s,index){
+      var g=new THREE.Group(),p=s.p,adj=nav.edges[s.point]||nav.edges[s.point-1],d=adj?V(adj.b).sub(V(adj.a)):new THREE.Vector3(1,0,0);d.y=0;if(!d.lengthSq())d.set(1,0,0);d.normalize();
+      var side=new THREE.Vector3(-d.z,0,d.x),signDir=index%2?1:-1;g.position.set(p.x+side.x*3.65*signDir,p.y,p.z+side.z*3.65*signDir);g.rotation.y=Math.atan2(d.x,d.z);decorative.add(g);
+      cube(g,2.2,.22,1.9,0,.02,0,baseMat);
+      if(theme.kind==='factory'){
+        cube(g,1.65,1.25,1.45,0,.75,0,panelMat);cube(g,1.1,.42,.12,0,1.07,-.78,accentMat);
+        line3(g,[-.65,1.3,0],[-.65,2.4,0],.13,paleMat);line3(g,[-.65,2.4,0],[.55,2.9,0],.13,accentMat);line3(g,[.55,2.9,0],[.85,2.1,0],.11,paleMat);cube(g,.46,.46,.46,.85,1.95,0,accentMat);
+      }else if(theme.kind==='archive'){
+        if(index===3||index===4){for(var j=0;j<3;j++)meshAt(g,new THREE.CylinderGeometry(.76,.76,.35,22),j%2?accentMat:panelMat,0,.6+j*.43,0);}
+        else books(g,0,0,0);
+      }else if(theme.kind==='transit'){
+        cube(g,.18,2.75,.18,0,1.4,0,panelMat);cube(g,1.7,.58,.30,0,2.65,0,dimMat);
+        [-.53,0,.53].forEach(function(x,j){meshAt(g,new THREE.SphereGeometry(.14,10,8),j===index%3?accentMat:paleMat,x,2.65,-.18);});cube(g,1.7,.12,1.2,0,.35,0,accentMat);
+      }else if(theme.kind==='observatory'){
+        cube(g,1.5,.70,1.18,0,.42,0,panelMat);cube(g,1.9,1.60,.18,0,1.7,0,dimMat);
+        for(var j=0;j<5;j++){var h=.28+((index+j*3)%5)*.22;cube(g,.21,h,.1,-.65+j*.33,1.0+h/2,-.12,j%2?accentMat:paleMat);}
+        var orb=meshAt(g,new THREE.TorusGeometry(.68,.06,8,24),accentMat,0,2.8,0);orb.rotation.x=.8;spin.push({o:orb,axis:'y',rate:.35});
+      }else if(theme.kind==='vault'){
+        cube(g,1.75,2.2,.85,0,1.2,0,panelMat);cube(g,1.35,1.55,.14,0,1.28,-.48,dimMat);
+        for(var j=0;j<4;j++)cube(g,1.0,.10,.10,0,.7+j*.34,-.6,j===index%4?accentMat:paleMat);
+        meshAt(g,new THREE.SphereGeometry(.17,10,8),accentMat,.63,2.45,0);
+      }else{cube(g,1.3,1.2,1.2,0,.65,0,panelMat);cube(g,.85,.35,.15,0,1.0,-.7,accentMat);}
+    }
+    function artifact(shape,parent){
+      var j,k,pts=[];
+      if(shape==='chunks'||shape==='document'||shape==='archive'||shape==='tiles'||shape==='memory'){
+        var count=shape==='chunks'?4:shape==='tiles'?5:3;
+        for(j=0;j<count;j++){var x=(j-(count-1)/2)*.62;cube(parent,.82,1.10,.14,x,0,j*.10,(j===1||shape==='tiles'&&j%2)?accentMat:paleMat);for(k=0;k<3;k++)cube(parent,.47,.045,.02,x,.30-k*.25,j*.10+.09,dimMat);}
+        if(shape==='chunks')cube(parent,.40,1.20,.12,0,0,.55,accentMat);
+      }else if(shape==='vectors'||shape==='network'||shape==='route'){
+        pts=[[-.95,-.65,0],[-.75,.65,.3],[.55,-.55,.4],[.88,.75,0],[0,.03,.8]];
+        for(j=0;j<pts.length;j++){meshAt(parent,new THREE.SphereGeometry(j===4?.23:.15,12,8),j===4?accentMat:paleMat,pts[j][0],pts[j][1],pts[j][2]);if(j<4)line3(parent,pts[j],pts[4],.045,panelMat);}
+      }else if(shape==='database'){
+        for(j=0;j<4;j++)meshAt(parent,new THREE.CylinderGeometry(.71,.71,.26,24),j%2?accentMat:paleMat,0,-.58+j*.39,0);
+      }else if(shape==='metrics'||shape==='rank'||shape==='calculator'){
+        for(j=0;j<5;j++){var ht=.27+j*.31;cube(parent,.29,ht,.32,-.80+j*.40,-.7+ht/2,0,j>2?accentMat:paleMat);}cube(parent,2.10,.08,.51,0,-.74,0,panelMat);
+      }else if(shape==='shield'||shape==='check'||shape==='schema'){
+        var lock=meshAt(parent,new THREE.CylinderGeometry(.95,.95,.20,6),accentMat,0,0,0);lock.rotation.x=Math.PI/2;
+        line3(parent,[-.43,-.04,.22],[-.12,-.36,.22],.07,dimMat);line3(parent,[-.12,-.36,.22],[.47,.38,.22],.07,dimMat);
+      }else if(shape==='core'){
+        meshAt(parent,new THREE.IcosahedronGeometry(.66,1),accentMat,0,0,0);
+        for(j=0;j<3;j++){var o=meshAt(parent,new THREE.TorusGeometry(.97,.045,7,30),paleMat,0,0,0);o.rotation.set(j*.8,j*.5,0);}
+      }else{
+        for(j=0;j<3;j++){cube(parent,.64,.64,.64,-.84+j*.84,0,0,j===1?accentMat:paleMat);if(j<2)line3(parent,[-.51+j*.84,0,0],[-.33+j*.84,0,0],.065,panelMat);}
+      }
+    }
+    nav.stations.forEach(stationProp);
+    var conceptPos=nav.stations[exhibit.station].p,conceptGroup=new THREE.Group(),conceptBadge;
+    conceptGroup.position.set(conceptPos.x,conceptPos.y+2.2,conceptPos.z);world.add(conceptGroup);artifact(exhibit.shape,conceptGroup);
+    var halo=meshAt(world,new THREE.TorusGeometry(1.38,.075,8,40),accentMat,conceptPos.x,conceptPos.y+.12,conceptPos.z);halo.rotation.x=Math.PI/2;
+    conceptBadge=labelBoard(exhibit.title,'CONCEPT CHECKPOINT · '+exhibit.stationName.toUpperCase());conceptBadge.position.set(conceptPos.x,conceptPos.y+4.6,conceptPos.z);world.add(conceptBadge);
+    if(exhibit.station!==0){var intro=labelBoard(exhibit.title,theme.name.toUpperCase()),start=nav.stations[0].p;intro.position.set(start.x,start.y+3.55,start.z);world.add(intro);}
+    if(theme.kind==='archive'){for(var n=0;n<3;n++){var shelves=new THREE.Group();shelves.position.set(box.min.x-5+n%3*3,GROUND,box.min.z-5+Math.floor(n/3)*3.1);books(shelves,0,0,0);decorative.add(shelves);}}
+    if(theme.kind==='factory'||theme.kind==='transit'){for(var n=0;n<4;n++){var g=new THREE.Group();g.position.set(box.min.x+n*12,GROUND,box.min.z-5);cube(g,.55,9,.55,0,4.5,0,panelMat);cube(g,8,.35,.5,3.7,8.5,0,accentMat);decorative.add(g);}}
+    if(theme.kind==='observatory'){for(var n=0;n<3;n++){var g=new THREE.Group();g.position.set(box.min.x-4+n*10,GROUND+4,box.min.z-6);var r=meshAt(g,new THREE.TorusGeometry(2.2,.10,10,40),accentMat,0,0,0);r.rotation.y=n*.4;meshAt(g,new THREE.IcosahedronGeometry(.9,0),paleMat,0,0,0);decorative.add(g);}}
+    if(theme.kind==='vault'){for(var n=0;n<4;n++){var g=new THREE.Group();g.position.set(box.min.x+5+n*10,GROUND,box.min.z-5);cube(g,3,5,1.2,0,2.5,0,panelMat);for(var j=0;j<4;j++)cube(g,2.25,.10,.2,0,1+j*.82,-.7,accentMat);decorative.add(g);}}
 
     /* ---------- pipes from the layout ---------- */
     var UP = new THREE.Vector3(0, 1, 0), stationPoint = {};
@@ -1750,15 +1913,14 @@ progress { width:100%; height:16px; accent-color:var(--acid); }
       if (e.kind === 'walk') {
         var d = b.clone().sub(a).normalize(), lift = new THREE.Vector3(0, 1, 0);
         var A = a.clone().addScaledVector(d, trim(e.i)).add(lift), B = b.clone().addScaledVector(d, -trim(e.i + 1)).add(lift);
-        tube(A, B, R, M.glass);
-        ring(A, d, R); ring(B, d, R);
+        if(theme.connection==='tube'){tube(A,B,R,M.glass);ring(A,d,R);ring(B,d,R);}else{frameArch(A,d,theme.connection);frameArch(B,d,theme.connection);themedRail(a,b);}
         var len = A.distanceTo(B), n = Math.floor(len / 5);
-        for (var k = 1; k <= n; k++) { var rr = new THREE.Mesh(new THREE.TorusGeometry(R + 0.02, 0.06, 6, 36), M.gold); rr.position.copy(A).addScaledVector(d, len * k / (n + 1)); rr.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), d); world.add(rr); }
+        for (var k = 1; theme.connection==='tube'&&k <= n; k++) { var rr = new THREE.Mesh(new THREE.TorusGeometry(R + 0.02, 0.06, 6, 36), M.gold); rr.position.copy(A).addScaledVector(d, len * k / (n + 1)); rr.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), d); world.add(rr); }
         var gt = grateTex.clone(); gt.needsUpdate = true; gt.repeat.set(1, a.distanceTo(b) / 3);
-        var walk = flat(a, b, 1.5, a.y - 0.04, new THREE.MeshStandardMaterial({ map: gt, metalness: 0.5, roughness: 0.6 })); walk.receiveShadow = true; walk.castShadow = true; occluders.push(walk);
+        var walk = flat(a, b, theme.connection==='tube'?1.5:2.0, a.y - 0.04, new THREE.MeshStandardMaterial({ map: gt, metalness: 0.5, roughness: 0.6 })); walk.receiveShadow = true; walk.castShadow = true; occluders.push(walk);
         var wt = waterImg.clone(); wt.needsUpdate = true; wt.wrapS = wt.wrapT = THREE.RepeatWrapping; wt.repeat.set(1, a.distanceTo(b) / 4);
         var wm = new THREE.MeshStandardMaterial({ map: wt, color: 0xffffff, emissive: COL.water, emissiveIntensity: 0.8, transparent: true, opacity: 0.85, roughness: 0.2 });
-        flat(a, b, 2.3, a.y - 0.42, wm);
+        flat(a,b,theme.kind==='transit'?.6:theme.kind==='factory'?1.25:theme.kind==='observatory'?.9:2.3,a.y-.42,wm);
         segWater.push({ seg: e.seg, mat: wm, tex: wt, speed: 1 });
       } else {
         var lo = V(e.lo), hi = V(e.hi);
@@ -1778,23 +1940,23 @@ progress { width:100%; height:16px; accent-color:var(--acid); }
     nav.pts.forEach(function (p, i) {
       var at = V(p), k = kindAt(i);
       if (!nav.pts.some(function (q) { return q !== p && q.x === p.x && q.z === p.z && q.y < p.y; })) pillar(p, k === 'station' ? 1.0 : 0.75);
-      var pad = new THREE.Mesh(new THREE.CylinderGeometry(k === 'station' ? 2.0 : 1.45, k === 'station' ? 2.0 : 1.45, 0.12, 32), new THREE.MeshStandardMaterial({ color: 0x2b3140, metalness: 0.6, roughness: 0.5 }));
+      var pad = new THREE.Mesh(new THREE.CylinderGeometry(k === 'station' ? 2.0 : 1.45, k === 'station' ? 2.0 : 1.45, 0.12, theme.connection==='tube'?32:theme.kind==='observatory'?6:4), new THREE.MeshStandardMaterial({ color: COL.grate, metalness: 0.6, roughness: 0.5 }));
       pad.position.set(p.x, p.y - 0.05, p.z); pad.receiveShadow = true; world.add(pad); occluders.push(pad);
       var rim = new THREE.Mesh(new THREE.TorusGeometry(k === 'station' ? 2.0 : 1.45, 0.07, 8, 40), M.gold); rim.rotation.x = Math.PI / 2; rim.position.set(p.x, p.y + 0.02, p.z); world.add(rim);
       var pool = new THREE.Mesh(new THREE.CylinderGeometry(k === 'station' ? 2.25 : 1.6, k === 'station' ? 2.25 : 1.6, 0.04, 32), new THREE.MeshStandardMaterial({ color: COL.water, emissive: COL.water, emissiveIntensity: 0.55, transparent: true, opacity: 0.6 }));
       pool.position.set(p.x, p.y - 0.42, p.z); world.add(pool);
-      if (k === 'elbow') {
+      if (theme.connection==='tube'&&k === 'elbow') {
         var d1 = V(nav.edges[i - 1].b).sub(V(nav.edges[i - 1].a)).normalize(), d2 = V(nav.edges[i].b).sub(V(nav.edges[i].a)).normalize();
         var c0 = at.clone().addScaledVector(d1, -RB).add(UP), c2 = at.clone().addScaledVector(d2, RB).add(UP), c1 = at.clone().add(UP);
         world.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(c0, c1, c2), 18, R, 28, false), M.glass));
-      } else {
+      } else if(theme.connection==='tube') {
         var r = k === 'station' ? HUB : 2.0;
         var hub = new THREE.Mesh(new THREE.SphereGeometry(r, 32, 20), M.glass); hub.position.set(p.x, p.y + 1.1, p.z); world.add(hub);
         var eq = new THREE.Mesh(new THREE.TorusGeometry(r + 0.03, 0.12, 8, 48), M.blue); eq.rotation.x = Math.PI / 2; eq.position.copy(hub.position); eq.position.y = p.y + 2.6; eq.scale.setScalar(0.72); world.add(eq);
       }
       if (k === 'station') {
         var s = stationPoint[i], label = sign(mission.stations[s.index], 2.6, 0.95); label.position.set(p.x, p.y + 3.25, p.z); world.add(label); signs.push(label);
-        if (s.index % 2 === 0) { var lamp = new THREE.PointLight(0xffb45a, 3.2, 18); lamp.position.set(p.x, p.y + 2.3, p.z); scene.add(lamp); }
+        if (s.index % 2 === 0) { var lamp = new THREE.PointLight(hex(theme.warm), 2.5, 15); lamp.position.set(p.x, p.y + 2.3, p.z); scene.add(lamp); }
         var bulb = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffd9a0 })); bulb.position.set(p.x, p.y + 2.55, p.z); world.add(bulb);
       }
     });
@@ -1826,17 +1988,18 @@ progress { width:100%; height:16px; accent-color:var(--acid); }
         [[0, 0, 0.5, 0.4], [0.2, 0.15, 0.45, -0.7], [-0.15, -0.1, 0.4, 1.2], [0.05, -0.25, 0.35, -0.2]].forEach(function (c) {
           var l = new THREE.Mesh(new THREE.BoxGeometry(c[2], 0.05, 0.05), new THREE.MeshBasicMaterial({ color: COL.bad })); l.position.set(c[0], c[1], 0); l.rotation.z = c[3]; crack.add(l); });
         crack.position.copy(o.origin); crack.lookAt(o.origin.clone().add(lat).setY(o.origin.y + 0.9)); world.add(crack); o.crack = crack;
-        var N = 110, pos = new Float32Array(N * 3), vel = [];
+        var N = theme.connection==='tube'?90:48, pos = new Float32Array(N * 3), vel = [];
         for (var k = 0; k < N; k++) vel.push({ life: Math.random() * 1.2, v: new THREE.Vector3() });
         var geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-        var spray = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0x9ff6ff, size: 0.2, map: dropTex, alphaTest: 0.2, transparent: true, opacity: 0.95, depthWrite: false }));
+        var spray = new THREE.Points(geo, new THREE.PointsMaterial({ color: theme.connection==='tube'?0x9ff6ff:COL.sun, size: theme.connection==='tube'?.19:.15, map: dropTex, alphaTest: 0.2, transparent: true, opacity: 0.95, depthWrite: false }));
         spray.frustumCulled = false; world.add(spray); o.spray = spray; o.vel = vel;
         var valve = new THREE.Group(), wheel = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.08, 8, 24), M.red.clone()); valve.add(wheel);
         [0, Math.PI / 2].forEach(function (an) { var sp = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.07, 0.07), wheel.material); sp.rotation.z = an; valve.add(sp); });
         valve.position.copy(at).addScaledVector(lat, -1.95).setY(at.y + 1.3); valve.lookAt(valve.position.clone().addScaledVector(lat, -1)); world.add(valve); o.valve = valve; o.valveMat = wheel.material;
         var stem = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.4, 8), M.gold); stem.position.copy(valve.position).addScaledVector(lat, 0.2); stem.quaternion.setFromUnitVectors(UP, lat); world.add(stem);
       } else {
-        var lump = new THREE.Mesh(new THREE.IcosahedronGeometry(0.75, 0), M.lump); lump.position.copy(at).addScaledVector(lat, 0.25).setY(at.y + 0.55); lump.scale.set(1, 0.85, 1.1); lump.castShadow = true; world.add(lump); o.lump = lump;
+        var lg=theme.kind==='factory'||theme.kind==='vault'?new THREE.BoxGeometry(1.1,1.0,1.1):theme.kind==='archive'?new THREE.BoxGeometry(.9,1.05,.32):theme.kind==='transit'?new THREE.CylinderGeometry(.62,.62,.9,6):new THREE.IcosahedronGeometry(.75,0);
+        var lump = new THREE.Mesh(lg, M.lump); lump.position.copy(at).addScaledVector(lat, 0.25).setY(at.y + 0.55); lump.scale.set(1, 0.85, 1.1); lump.castShadow = true; world.add(lump); o.lump = lump;
         var tag = capsule(f.label, true); tag.position.copy(at).setY(at.y + 1.75); world.add(tag); o.tag = tag;
       }
       /* close-up camera: look from whichever side of the pipe has more room */
@@ -1904,6 +2067,7 @@ progress { width:100%; height:16px; accent-color:var(--acid); }
         else { P.mode = 'lift'; P.vert = e; P.ride = { t: 0, from: near.end === 'bottom' ? e.lo.y : e.hi.y, to: near.end === 'bottom' ? e.hi.y : e.lo.y }; P.x = e.a.x; P.z = e.a.z; }
       } else if (near.type === 'fault') cb.onFault && cb.onFault(near.id);
       else if (near.type === 'gate') cb.onGate && cb.onGate();
+      else if(near.type==='concept') cb.onConcept && cb.onConcept();
     }
     function cycleView() {
       var order = ['follow', 'high', 'map']; cam.mode = order[(order.indexOf(cam.mode) + 1) % 3];
@@ -1922,6 +2086,8 @@ progress { width:100%; height:16px; accent-color:var(--acid); }
         var d = Math.sqrt(Math.pow(o.at.x - P.x, 2) + Math.pow(o.at.z - P.z, 2));
         if (d < bd) { bd = d; best = { type: 'fault', id: id, label: (o.status === 'fixed' ? 'Review the ' : 'Inspect the ') + (o.fault.type === 'leak' ? 'leak' : 'leftover') }; }
       });
+      var cd=Math.hypot(conceptPos.x-P.x,conceptPos.z-P.z);
+      if(Math.abs(conceptPos.y-P.y)<.5&&cd<2.6&&cd<bd){bd=cd;best={type:'concept',label:'Open concept checkpoint'};}
       var gdist = Math.sqrt(Math.pow(last.x - P.x, 2) + Math.pow(last.z - P.z, 2));
       if (Math.abs(last.y - P.y) < 0.5 && gdist < 2.6 && gdist < bd) best = { type: 'gate', label: 'Open the deploy gate panel' };
       if (v && (!best || bd > 1.6)) return { type: 'vertical', edge: v.edge, end: v.end, label: v.edge.kind === 'ladder' ? (v.end === 'bottom' ? 'Climb the ladder' : 'Climb down the ladder') : (v.end === 'bottom' ? 'Ride the lift up' : 'Ride the lift down') };
@@ -2011,6 +2177,7 @@ progress { width:100%; height:16px; accent-color:var(--acid); }
       if (st !== stationShown) { stationShown = st; cb.onStation && cb.onStation(st); }
 
       /* moving parts */
+      conceptGroup.rotation.y += dt*.45; conceptGroup.position.y=conceptPos.y+2.2+Math.sin(anim.t*2)*.12;
       segWater.forEach(function (w) { w.tex.offset.y += dt * (0.08 + w.speed * 0.9); });
       spin.forEach(function (s) { s.o.rotation[s.axis] += dt * s.rate; });
       var pulse = 1 + Math.sin(anim.t * 4) * 0.12; pulses.forEach(function (m) { if (m.visible) m.scale.set(pulse, pulse, 1); });
@@ -2049,7 +2216,7 @@ progress { width:100%; height:16px; accent-color:var(--acid); }
     resize();
 
     /* ---------- what the rules engine reports ---------- */
-    function update(v) {
+    function update(v, conceptDone) {
       view = v;
       segWater.forEach(function (w) { var f = v.segments[w.seg] ? v.segments[w.seg].flow / 100 : 1; w.speed = f; w.mat.emissiveIntensity = 0.15 + 0.85 * f; w.mat.opacity = 0.4 + 0.5 * f; });
       v.faults.forEach(function (f) {
@@ -2068,7 +2235,8 @@ progress { width:100%; height:16px; accent-color:var(--acid); }
           world.add(s); capsules.push({ s: s, a: e.a, b: e.b, t: lo + (hi - lo) * ((k + 1) / (sg.capsules.length + 1)), lo: lo, hi: hi, h: 1.95 + (k % 2) * 0.42, speed: sg.flow / 100, ph: k * 1.7 });
         });
       });
-      gateReady = v.checklist.every(function (c) { return c.pass; }); gateOpen = v.status === 'deployed';
+      halo.material=conceptDone?completeMat:accentMat;
+      gateReady = !!conceptDone && v.checklist.every(function (c) { return c.pass; }); gateOpen = v.status === 'deployed';
       gateMat.color.setHex(gateReady || gateOpen ? COL.good : COL.bad).convertSRGBToLinear(); gateMat.emissive.setHex(gateReady || gateOpen ? COL.good : COL.bad).convertSRGBToLinear();
     }
 
@@ -2095,7 +2263,7 @@ progress { width:100%; height:16px; accent-color:var(--acid); }
       /* for checks: where the player is, and a way to press keys without a keyboard */
       state: function () { return { x: P.x, y: P.y, z: P.z, mode: P.mode, near: near ? near.type : null, view: cam.mode, zoom: cam.zoom, hidden: occluders.filter(function (o) { return o.material.opacity < 1; }).length }; },
       press: function (k, down) { keys[k] = down; }, place: function (x, y, z) { P.x = x; P.y = y; P.z = z; P.mode = 'walk'; P.vert = null; }, timeScale: function (k) { anim.scale = k; }, lookAlong: function (yaw) { cam.yaw = yaw; cam.lastDrag = anim.t + 1e6; },
-      nav: nav };
+      nav: nav, concept: {shape:exhibit.shape,station:exhibit.station,topic:exhibit.topic,world:theme.kind} };
   }
 
   root.World3D = { create: create };
@@ -2108,7 +2276,7 @@ progress { width:100%; height:16px; accent-color:var(--acid); }
   'use strict';
   var Sim = window.PipelineSim, Missions = window.PipelineMissions;
   var app = document.getElementById('app');
-  var S = { screen: 'home', online: false, missionId: null, gameId: null, local: null, view: null, selected: null, last: null, busy: false, questionIndex: 0, custom: null, academyLevel: 'all', search: '', exam: null, progress: loadProgress() };
+  var S = { screen: 'home', online: false, missionId: null, gameId: null, local: null, view: null, selected: null, last: null, busy: false, questionIndex: 0, custom: null, conceptOpen:false, conceptDone:false, conceptChoices:[], conceptOrder:[], conceptMessage:'', academyLevel: 'all', search: '', exam: null, progress: loadProgress() };
 
   function loadProgress() {
     var p = { stars: {}, keywords: [], coins: 0, questions: {}, exams: {}, hints: true, difficulty: 'junior' };
@@ -2139,6 +2307,7 @@ progress { width:100%; height:16px; accent-color:var(--acid); }
     S.view = Sim.view(m, S.local);
   }
   function startGame(id) {
+    S.conceptOpen=false; S.conceptDone=false; S.conceptOrder=[]; S.conceptMessage=''; S.conceptChoices=[];
     S.missionId = id; S.selected = null; S.last = null; S.gameId = null; S.local = null;
     if (!S.online || S.questionIndex || S.custom) { S.online = false; startLocal(id); return Promise.resolve(); }
     return call('POST', 'api/games', { missionId: id, difficulty: wantDiff() }).then(function (j) {
@@ -2272,6 +2441,53 @@ progress { width:100%; height:16px; accent-color:var(--acid); }
     return h+'<p>Question '+(x.index+1)+' / '+total+' · '+x.correct+' correct</p><progress max="'+total+'" value="'+x.index+'" aria-label="Exam progress"></progress><p class="eyebrow">'+esc(q.level)+'</p><h1 class="exam-title">'+esc(q.question)+'</h1><div class="stack">'+x.options.map(function(a,i){return '<button class="btn wide'+(x.choice!==null&&a===q.answer?' correct-option':'')+'" data-act="exam-answer" data-id="'+i+'"'+(x.choice!==null?' disabled':'')+'>'+esc(a)+'</button>';}).join('')+'</div>'+(x.choice!==null?'<div role="status" class="say '+(x.options[x.choice]===q.answer?'good':'bad')+'"><b>'+(x.options[x.choice]===q.answer?'Correct!':'Not quite.')+'</b> '+esc(q.answer)+'</div><button class="btn primary" data-act="exam-next">'+(x.index+1===total?'See results':'Next question')+'</button>':'')+'<button class="btn" data-act="academy">End exam and return to library</button></section>';
   }
   function startExam(items) {if(!items.length)return;S.exam={items:shuffle(items),index:0,correct:0,missed:[],choice:null,options:[]};S.exam.options=examOptions(S.exam.items[0]);S.screen='exam';render();}
+
+  function worldMap(m) {
+    var w=Missions.worldProfile(m);
+    return '<div class="world-preview '+esc(w.kind)+'" style="--zone:'+esc(w.accent)+'"><canvas class="world-map" data-map="'+esc(m.id)+'" width="520" height="210" aria-label="'+esc(w.layoutName)+'"></canvas><div class="world-caption"><strong>'+esc(w.name)+'</strong><span>'+esc(w.layoutName)+'</span></div></div>';
+  }
+  function drawMaps() {
+    app.querySelectorAll('canvas[data-map]').forEach(function(c){
+      var m=Missions.byId(c.dataset.map);if(!m)return;var w=Missions.worldProfile(m),ctx=c.getContext('2d'),pts=m.layout.points,proj=pts.map(function(p){return [p[0]-.62*p[2],.29*p[0]+.43*p[2]-.95*p[1]];});
+      var minX=Math.min.apply(null,proj.map(function(p){return p[0];})),maxX=Math.max.apply(null,proj.map(function(p){return p[0];})),minY=Math.min.apply(null,proj.map(function(p){return p[1];})),maxY=Math.max.apply(null,proj.map(function(p){return p[1];}));
+      var scale=Math.min((c.width-80)/Math.max(1,maxX-minX),(c.height-62)/Math.max(1,maxY-minY)),cx=(c.width-(maxX-minX)*scale)/2,cy=(c.height-(maxY-minY)*scale)/2;
+      function pos(i){return [cx+(proj[i][0]-minX)*scale,cy+(proj[i][1]-minY)*scale];}
+      var grad=ctx.createLinearGradient(0,0,c.width,c.height);grad.addColorStop(0,w.background);grad.addColorStop(1,w.wall);ctx.fillStyle=grad;ctx.fillRect(0,0,c.width,c.height);
+      ctx.strokeStyle=w.line;ctx.lineWidth=1;for(var j=0;j<c.width;j+=24){ctx.beginPath();ctx.moveTo(j,0);ctx.lineTo(j-100,c.height);ctx.stroke();}for(var j=0;j<c.height;j+=24){ctx.beginPath();ctx.moveTo(0,j);ctx.lineTo(c.width,j);ctx.stroke();}
+      // Elevation legs and real route projected from the navigation geometry.
+      pts.forEach(function(p,i){if(p[1]>0){var q=pos(i);ctx.strokeStyle=w.metal;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(q[0],q[1]);ctx.lineTo(q[0],q[1]+p[1]*.95*scale);ctx.stroke();}});
+      for(var i=1;i<pts.length;i++){var a=pos(i-1),b=pos(i);ctx.lineCap='round';ctx.strokeStyle=w.metal;ctx.lineWidth=13;ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke();ctx.strokeStyle=w.accent;ctx.lineWidth=4;ctx.setLineDash(pts[i][1]!==pts[i-1][1]?[5,4]:[]);ctx.stroke();ctx.setLineDash([]);}
+      m.layout.stationAt.forEach(function(pi,i){var pp=pos(pi);ctx.fillStyle=w.background;ctx.strokeStyle=w.accent;ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(pp[0],pp[1],8,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.fillStyle='#fff';ctx.font='bold 10px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(i+1),pp[0],pp[1]);});
+    });
+  }
+  function conceptButton(m){var e=Missions.exhibit(m);return '<button class="btn concept-btn '+(S.conceptDone?'used':'primary')+'" data-act="concept">'+(S.conceptDone?'✓ Concept checkpoint complete':'Concept checkpoint: '+esc(e.stationName))+'</button>';}
+  function ensureConcept(m){if(!S.conceptChoices.length){var c=Missions.checkpoint(m);S.conceptChoices=shuffle(c.choices.map(function(_,i){return i;}));}}
+  function conceptPanel(m){
+    ensureConcept(m);
+    var w=Missions.worldProfile(m),e=Missions.exhibit(m),c=Missions.checkpoint(m);
+    var h='<div class="stack concept-panel" style="--zone:'+esc(w.accent)+'"><p class="eyebrow">'+esc(w.name)+' · '+esc(e.stationName)+'</p><h2>'+esc(c.title)+'</h2><p class="concept-question">'+esc(m.requestText)+'</p>';
+    if(S.conceptDone)return h+'<div role="status" class="say good"><b>Checkpoint cleared.</b> '+esc(c.correctExplanation||'')+' '+esc(e.answer)+'</div><div class="concept-steps">'+e.steps.map(function(t,i){return '<div><small>'+['INPUT','PROCESS','RESULT'][i]+'</small>'+esc(t)+'</div>';}).join('')+'</div><button class="btn primary" data-act="closesheet">Return to the mission</button></div>';
+    h+='<p>'+esc(c.prompt)+'</p>';
+    if(c.type==='order'){
+      h+='<div class="concept-steps order-slots">'+[0,1,2].map(function(i){return '<div><small>'+['1 · INPUT','2 · PROCESS','3 · RESULT'][i]+'</small>'+(S.conceptOrder[i]===undefined?'Select module':esc(c.choices[S.conceptOrder[i]]))+'</div>';}).join('')+'</div>';
+    }else if(c.type==='meter'){
+      var total=m.request.topic.indexOf('recall')>=0?4:5;
+      h+='<div class="metric-cells" aria-label="Three matching evidence items out of '+total+'">'+Array.from({length:total},function(_,i){return '<span class="'+(i<3?'hit-cell':'miss-cell')+'">'+(i<3?'✓':'×')+'</span>';}).join('')+'</div>';
+    }else if(c.type==='route'){h+='<div class="route-node"><span>Request</span><i></i><span>Switch junction</span><i></i><span>Choose station</span></div>';}
+    h+='<div class="stack concept-options '+esc(c.type)+'">'+S.conceptChoices.filter(function(i){return c.type!=='order'||S.conceptOrder.indexOf(i)<0;}).map(function(i){return '<button class="btn wide" data-act="concept-choice" data-id="'+i+'">'+esc(c.choices[i])+'</button>';}).join('')+'</div>';
+    if(S.conceptMessage)h+='<p class="say warn" role="status">'+esc(S.conceptMessage)+'</p>';
+    if(c.type==='order'&&S.conceptOrder.length)h+='<button class="btn" data-act="concept-reset">Reset modules</button>';
+    return h+'</div>';
+  }
+  function chooseConcept(id){
+    var m=mission(),c=Missions.checkpoint(m),n=Number(id);if(!Number.isInteger(n)||n<0||n>=c.choices.length||S.conceptDone)return;
+    if(c.type==='order'){
+      if(S.conceptOrder.indexOf(n)>=0)return;S.conceptOrder.push(n);
+      if(S.conceptOrder.length===c.expected.length){S.conceptDone=S.conceptOrder.every(function(i,k){return i===c.expected[k];});if(!S.conceptDone){S.conceptOrder=[];S.conceptMessage='Not in data-flow order yet. Start with the input, then the operation, then the result.';}}
+    }else{S.conceptDone=n===c.expected[0];if(!S.conceptDone)S.conceptMessage='Not the right match. Read the question and inspect another option.';}
+    if(S.conceptDone)S.conceptMessage='';return render();
+  }
+
   function home() {
     var demo = Missions.byId('rag-restore-source');
     var h = header() + '<section class="stack"><p class="eyebrow">A learning game built from the Sprint 2 material</p><h1>Clear the pipeline before deploy</h1>' +
@@ -2279,11 +2495,11 @@ progress { width:100%; height:16px; accent-color:var(--acid); }
       '<div class="row"><button class="btn primary" data-act="open" data-id="practice-pipe">How the game works<small>A one-minute practice pipe</small></button>' +
       '<button class="btn" data-act="open" data-id="rag-restore-source">Play Level 2<small>RAG: restore the source</small></button>' +
       '<button class="btn primary" data-act="academy">Question library &amp; exam<small>'+academyBank().length+' questions · '+esc(progressText())+'</small></button><button class="btn" data-act="notebook">Field notebook<small>' + S.progress.keywords.length + ' keywords collected</small></button></div></section>';
-    h += '<div class="scene" aria-hidden="true">' + pipeSvg(demo, Sim.view(demo, Sim.createGame(demo, 'preview')), false) + '</div>';
+    h += '<p class="lede">Explore six distinct 3D environments. Every question unlocks a concept checkpoint with its own learning exhibit.</p>';
     h += '<section class="stack"><h2>Levels</h2><div class="missions">';
     Missions.list.forEach(function (m) {
-      h += '<div class="panel mcard"><span class="eyebrow">' + esc(m.scenario) + '</span><h3>' + esc(m.title) + '</h3>' +
-        '<p>' + esc(m.card.mission) + '</p><span class="stars" aria-label="' + (S.progress.stars[m.id] || 0) + ' of 3 team stars">' + starText(S.progress.stars[m.id] || 0) + '</span>' +
+      h += '<div class="panel mcard" style="--zone:'+esc(Missions.worldProfile(m).accent)+'">'+worldMap(m)+'<span class="eyebrow">' + esc(m.scenario) + '</span><h3>' + esc(m.title) + '</h3>' +
+        '<p>' + esc(Missions.worldProfile(m).subtitle) + '</p><span class="stars" aria-label="' + (S.progress.stars[m.id] || 0) + ' of 3 team stars">' + starText(S.progress.stars[m.id] || 0) + '</span>' +
         '<button class="btn" data-act="open" data-id="' + esc(m.id) + '">Open the level card</button></div>';
     });
     Missions.locked.forEach(function (m) {
@@ -2295,7 +2511,7 @@ progress { width:100%; height:16px; accent-color:var(--acid); }
   function card() {
     var m = mission(), c = m.card;
     return header() + '<section class="panel stack"><p class="eyebrow">Level card \u00b7 ' + esc(m.scenario) + '</p><h1>' + esc(m.title) + '</h1>' +
-      '<dl class="card"><dt>About</dt><dd>' + esc(c.about) + '</dd><dt>Mission</dt><dd>' + esc(c.mission) + '</dd><dt>What to fix</dt><dd>' + esc(c.fix) + '</dd>' +
+      worldMap(m)+'<dl class="card"><dt>About</dt><dd>' + esc(c.about) + '</dd><dt>Mission</dt><dd>' + esc(c.mission) + '</dd><dt>What to fix</dt><dd>' + esc(c.fix) + '</dd>' +
       '<dt>As a team</dt><dd>' + esc(c.team) + '</dd><dt>Solo</dt><dd>' + esc(c.solo) + '</dd><dt>Topics</dt><dd>' + esc(c.topics) + '</dd></dl>' +
       (m.guided ? '' : '<div class="stack"><h3>Difficulty</h3><div class="row" role="group" aria-label="Difficulty">' +
         Object.keys(Sim.DIFFICULTIES).map(function (k) { return '<button class="btn' + (S.progress.difficulty === k ? ' primary' : '') + '" data-act="diff" data-id="' + k + '" aria-pressed="' + (S.progress.difficulty === k) + '">' + Sim.DIFFICULTIES[k].label + '</button>'; }).join('') +
@@ -2307,8 +2523,8 @@ progress { width:100%; height:16px; accent-color:var(--acid); }
     var m = mission();
     var base=Missions.byId(S.missionId);
     return header() + '<section class="panel stack"><p class="eyebrow">The entrance \u00b7 ' + esc(m.scenario) + '</p><h1>The question enters here</h1>' +
-      '<p class="lede">' + esc(m.ticket) + '</p><form class="iface" data-form="send"><label for="req">Question</label>' +
-      '<select id="req" name="question">' + Missions.questionList(base).map(function(q,i){return '<option value="'+i+'"'+(!S.custom&&i===S.questionIndex?' selected':'')+'>'+esc(q.text)+'</option>';}).join('') + '<option value="custom"'+(S.custom?' selected':'')+'>Write your own question…</option></select><div class="stack" id="custom-fields"'+(S.custom?'':' hidden')+'><label for="own-question">Your question</label><input id="own-question" maxlength="240" value="'+esc(S.custom?S.custom.question:'')+'" placeholder="Type a question"><label for="own-answer">Your reference answer</label><textarea id="own-answer" maxlength="1000" rows="4" placeholder="Type the answer from your notes">'+esc(S.custom?S.custom.answer:'')+'</textarea><p class="lede">Offline custom mode uses the answer you supply; it never invents or verifies new facts.</p></div><p class="lede">Choose any authored training question or write your own. The level’s repair scenario stays the same.</p><div class="row"><button class="btn primary" type="submit">Send the question and follow it in</button><button type="button" class="btn" data-act="academy">All questions</button><button type="button" class="btn" data-act="card">Back</button></div></form></section>';
+      '<p class="lede">' + esc(Missions.worldProfile(m).subtitle) + '</p>'+worldMap(m)+'<form class="iface" data-form="send"><label for="req">Question</label>' +
+      '<select id="req" name="question">' + Missions.questionList(base).map(function(q,i){return '<option value="'+i+'"'+(!S.custom&&i===S.questionIndex?' selected':'')+'>'+esc(q.text)+'</option>';}).join('') + '<option value="custom"'+(S.custom?' selected':'')+'>Write your own question…</option></select><div class="stack" id="custom-fields"'+(S.custom?'':' hidden')+'><label for="own-question">Your question</label><input id="own-question" maxlength="240" value="'+esc(S.custom?S.custom.question:'')+'" placeholder="Type a question"><label for="own-answer">Your reference answer</label><textarea id="own-answer" maxlength="1000" rows="4" placeholder="Type the answer from your notes">'+esc(S.custom?S.custom.answer:'')+'</textarea><p class="lede">Offline custom mode uses the answer you supply; it never invents or verifies new facts.</p></div><p class="lede">Choose any authored training question or write your own. The question changes the concept exhibit and checkpoint; the level teaches its own repair scenario.</p><div class="row"><button class="btn primary" type="submit">Send the question and follow it in</button><button type="button" class="btn" data-act="academy">All questions</button><button type="button" class="btn" data-act="card">Back</button></div></form></section>';
   }
 
   function faultPanel(f) {
@@ -2358,8 +2574,9 @@ progress { width:100%; height:16px; accent-color:var(--acid); }
   function gatePanel(m, v) {
     var h = '<div class="stack"><h2>Deploy gate</h2><p><b>Question: </b>'+esc(m.requestText)+'</p><p class="say '+(v.answer.bad?'bad':'good')+'"><b>Pipeline answer: </b>'+esc(v.answer.text)+'</p>';
     v.checklist.forEach(function (c) { h += '<div class="check' + (c.pass ? ' pass' : '') + '"><span>' + esc(c.label) + '</span><span>' + esc(c.value) + '</span></div>'; });
+    h += '<div class="check'+(S.conceptDone?' pass':'')+'"><span>Question checkpoint</span><span>'+(S.conceptDone?'Passed':'Required')+'</span></div>'+conceptButton(m);
     h += '<div class="row"><button class="btn" data-act="rerun">Rerun: ' + esc(m.rerunText.charAt(0).toLowerCase() + m.rerunText.slice(1)) + '</button><button class="btn" data-act="evaluate">Run the evaluation</button>' +
-      '<button class="btn primary" data-act="deploy">Open the gate and deploy</button></div>';
+      '<button class="btn primary" data-act="deploy"'+(S.conceptDone?'':' disabled')+'>Open the gate and deploy</button></div>';
     [['Rerun', v.rerun], ['Evaluation', v.evaluation]].forEach(function (p) {
       if (!p[1]) return;
       h += '<table class="rows"><caption class="eyebrow" style="text-align:left">' + p[0] + '</caption><tr><th>Case</th><th>Got</th><th>Expected</th><th></th></tr>';
@@ -2374,13 +2591,13 @@ progress { width:100%; height:16px; accent-color:var(--acid); }
     var f = v.faults.filter(function (x) { return x.id === S.selected; })[0];
     var h = header() + '<section class="hud"><div><p class="eyebrow">' + esc(m.scenario) + '</p><h2>' + esc(m.title) + '</h2></div>' +
       '<div class="row"><span class="stat">Pressure ' + v.pressure + '</span><div class="bar" role="img" aria-label="Pressure ' + v.pressure + ' of 100"><i style="width:' + v.pressure + '%"></i></div>' +
-      '<span class="stat">Coins ' + v.coins + '</span><span class="stat">' + esc(v.difficulty.label) + '</span>' + (v.difficulty.hints ? '<button class="btn" data-act="hints">Hints: ' + (S.progress.hints ? 'on' : 'off') + '</button>' : '') + '<button class="btn" data-act="card">Level card</button>' + (S.flat ? '<button class="btn" data-act="flat">3D view</button>' : '') + '<button class="btn" data-act="home">Leave</button></div></section>';
-    h += '<div class="scene">' + pipeSvg(m, v, true) + '</div>';
+      '<span class="stat">Coins ' + v.coins + '</span><span class="stat">' + esc(v.difficulty.label) + '</span>' + (v.difficulty.hints ? '<button class="btn" data-act="hints">Hints: ' + (S.progress.hints ? 'on' : 'off') + '</button>' : '') + '<button class="btn" data-act="card">Level card</button><button class="btn" data-act="replay">Change question (restart)</button>' + (S.flat ? '<button class="btn" data-act="flat">3D view</button>' : '') + '<button class="btn" data-act="home">Leave</button></div></section>';
+    h += worldMap(m)+'<div class="scene">' + pipeSvg(m, v, true) + '</div><div class="row">'+conceptButton(m)+'</div>';
     h += '<div aria-live="polite" class="stack">';
     if (S.last) h += '<p class="say ' + S.last.tone + '">' + esc(S.last.text) + '</p>';
     if (v.status === 'paused') h += '<div class="note stack"><b>Pressure ran out. Nothing is lost.</b><p>' + esc(v.pauseHint || '') + '</p><div class="row"><button class="btn primary" data-act="continue">Continue</button></div></div>';
     else if (hintsOn(m, v)) h += '<p class="note"><b>Next: </b>' + esc(f ? coachFor(f, v) : v.coach) + '</p>';
-    h += '</div><div class="grid2"><section class="panel">' + (f ? faultPanel(f) : overviewPanel(m, v)) + '</section><section class="panel">' + gatePanel(m, v) + '</section></div>';
+    h += '</div><div class="grid2"><section class="panel">' + (S.conceptOpen?conceptPanel(m):f ? faultPanel(f) : overviewPanel(m, v)) + '</section><section class="panel">' + gatePanel(m, v) + '</section></div>';
     return h;
   }
 
@@ -2425,14 +2642,14 @@ progress { width:100%; height:16px; accent-color:var(--acid); }
   function setPrompt(text) {
     var b = document.getElementById('actbtn'); if (!b) return;
     S.prompt = text || '';
-    b.textContent = S.prompt; b.hidden = !S.prompt || !!S.selected || !!S.gate;
+    b.textContent = S.prompt; b.hidden = !S.prompt || !!S.selected || !!S.gate || !!S.conceptOpen;
   }
   function render3d() {
     var m = mission(), v = S.view;
-    if (!W3 || W3.missionId !== m.id || !document.getElementById('view3d')) {
+    if (!W3 || W3.missionId !== m.id || W3.questionKey!==m.requestText || !document.getElementById('view3d')) {
       if (W3) { W3.dispose(); W3 = null; }
       app.innerHTML = header() + '<section class="hud" id="hud"></section>' +
-        '<div class="stage" id="stage"><div id="view3d"></div><div class="where" id="where" hidden></div>' +
+        '<div class="stage zone-'+esc(Missions.worldProfile(m).kind)+'" id="stage" style="--zone:'+esc(Missions.worldProfile(m).accent)+'"><div id="view3d"></div><div class="where" id="where" hidden></div>' +
         '<div class="zoom"><button class="btn" data-act="zoomin" aria-label="Zoom in">+</button><button class="btn" data-act="zoomout" aria-label="Zoom out">\u2212</button></div><div class="joy" id="joy" aria-hidden="true"><i></i></div><button class="btn primary act" id="actbtn" data-act="interact" hidden></button>' +
         '<div class="toast stack" id="toast" aria-live="polite" hidden></div><div class="sheet" id="sheet" hidden></div></div><div id="below" class="stack"></div>';
       document.body.classList.add('playing');
@@ -2441,18 +2658,19 @@ progress { width:100%; height:16px; accent-color:var(--acid); }
         W3 = window.World3D.create(document.getElementById('view3d'), m, {
           onPrompt: setPrompt,
           onView: function (name) { S.viewName = name; render(); },
-          onFault: function (id) { S.selected = id; S.gate = false; S.last = null; render(); },
-          onGate: function () { S.gate = true; S.selected = null; S.last = null; render(); },
+          onFault: function (id) { S.conceptOpen=false; S.selected = id; S.gate = false; S.last = null; render(); },
+          onGate: function () { S.conceptOpen=false; S.gate = true; S.selected = null; S.last = null; render(); },
+          onConcept: function(){handle('concept');},
           onStation: function (i) { var w = document.getElementById('where'); if (!w) return; w.hidden = i < 0; if (i >= 0) w.textContent = (i === 0 ? 'Entrance: ' : i === m.stations.length - 1 ? '' : 'Station ' + i + ': ') + m.stations[i]; }
         }, document.getElementById('joy'));
-        W3.missionId = m.id; S.viewName = 'follow';
+        W3.missionId = m.id; W3.questionKey=m.requestText; S.viewName = 'follow';
       } catch (e) { S.flat = true; W3 = null; return render(); }
     }
-    W3.update(v); W3.focus(S.selected);
+    W3.update(v,S.conceptDone); W3.focus(S.selected);
     document.getElementById('hud').innerHTML = '<div><p class="eyebrow">' + esc(m.scenario) + '</p><h2>' + esc(m.title) + '</h2></div>' +
       '<div class="row"><span class="stat">Pressure ' + v.pressure + '</span><div class="bar" role="img" aria-label="Pressure ' + v.pressure + ' of 100"><i style="width:' + v.pressure + '%"></i></div>' +
       '<span class="stat">Coins ' + v.coins + '</span><span class="stat">' + esc(v.difficulty.label) + '</span><button class="btn" data-act="mapview">View: ' + ({ follow: 'Follow', high: 'High', map: 'Map' }[S.viewName || 'follow']) + '</button>' + (v.difficulty.hints ? '<button class="btn" data-act="hints">Hints: ' + (S.progress.hints ? 'on' : 'off') + '</button>' : '') +
-      '<button class="btn" data-act="card">Level card</button><button class="btn" data-act="home">Leave</button></div>';
+      '<button class="btn" data-act="card">Level card</button><button class="btn" data-act="replay">Change question (restart)</button><button class="btn" data-act="home">Leave</button></div>';
     var f = v.faults.filter(function (x) { return x.id === S.selected; })[0], sheet = document.getElementById('sheet');
     /* Everything the player must see or press sits inside the stage, in view: the close button stays
        pinned at the top of the popup, and the result and the next step are shown with it. */
@@ -2460,21 +2678,21 @@ progress { width:100%; height:16px; accent-color:var(--acid); }
     var next = v.status === 'paused'
       ? '<div class="note stack"><b>Pressure ran out. Nothing is lost.</b><p>' + esc(v.pauseHint || '') + '</p><div class="row"><button class="btn primary" data-act="continue">Continue</button></div></div>'
       : hintsOn(m, v) ? '<p class="note"><b>Next: </b>' + esc(f ? coachFor(f, v) : v.coach) + '</p>' : '';
-    var open = !!f || !!S.gate, finished = f && f.status === 'fixed' && f.review && f.review.answered;
+    var open = !!f || !!S.gate || S.conceptOpen, finished = f && f.status === 'fixed' && f.review && f.review.answered;
     sheet.hidden = !open;
     sheet.innerHTML = !open ? '' :
-      '<div class="sheethead"><b>' + (f ? (f.type === 'leak' ? 'Leak' : 'Leftover') : 'Deploy gate') + '</b>' +
+      '<div class="sheethead"><b>' + (S.conceptOpen?'Concept checkpoint': f ? (f.type === 'leak' ? 'Fault' : 'Blockage') : 'Deploy gate') + '</b>' +
       '<button class="btn' + (finished ? ' primary' : '') + '" data-act="closesheet">' + (finished ? 'Done. Back to the pipes' : 'Close') + '</button></div>' +
-      '<div class="stack">' + say + next + (f ? faultPanel(f) : gatePanel(m, v)) + '</div>';
+      '<div class="stack">' + say + next + (S.conceptOpen ? conceptPanel(m) : f ? faultPanel(f) : gatePanel(m, v)) + '</div>';
     /* keep the next thing to do in view: the evidence and repairs after a tool, the review after a fix */
     var anchor = !f ? null : f.status === 'fixed' ? (f.review && !f.review.answered ? sheet.querySelector('#anchor-review') : null)
       : f.evidence.length && S.last ? sheet.querySelector('#anchor-last') : null;
     if (anchor) sheet.scrollTop = Math.max(0, anchor.offsetTop - 64);
-    else if (open && (S.sheetFor !== (S.selected || 'gate') || (f && f.status === 'fixed'))) sheet.scrollTop = 0;
-    S.sheetFor = open ? (S.selected || 'gate') : null;
+    else if (open && (S.sheetFor !== (S.conceptOpen?'concept':S.selected || 'gate') || (f && f.status === 'fixed'))) sheet.scrollTop = 0;
+    S.sheetFor = open ? (S.conceptOpen?'concept':S.selected || 'gate') : null;
     var toast = document.getElementById('toast');
     toast.hidden = open || (!say && !next); toast.innerHTML = open ? '' : say + next;
-    var b = '<p class="say"><b>Current question: </b>'+esc(m.requestText)+'<br><b>Pipeline answer: </b>'+esc(v.answer.text)+'</p><div class="row quick-actions" aria-label="Accessible station controls">' + v.faults.map(function(f){return '<button class="btn" data-act="select" data-id="'+esc(f.id)+'">'+esc(f.label)+(f.status==='fixed'?' ✓':'')+'</button>';}).join('') + '<button class="btn primary" data-act="gate">Deploy gate</button></div><p class="lede">Move with W A S D or the arrow keys, or the stick on a touch screen. Drag to turn the camera, Q and R also turn it. Press E or the yellow button to use a ladder, the lift, a fault or the gate. M or the View button switches between follow, high and map views. Scroll, or use + and \u2212, to zoom. Anything standing between the camera and you turns see-through.</p>' +
+    var b = '<section class="mission-brief" style="--zone:'+esc(Missions.worldProfile(m).accent)+'"><p class="eyebrow">'+esc(Missions.worldProfile(m).name)+'</p><h3>'+esc(Missions.exhibit(m).stationName)+' · '+esc(Missions.checkpoint(m).title)+'</h3><p class="say"><b>Current question: </b>'+esc(m.requestText)+'<br><b>Pipeline answer: </b>'+esc(v.answer.text)+'</p></section><div class="row quick-actions" aria-label="Accessible station controls">'+conceptButton(m) + v.faults.map(function(f){return '<button class="btn" data-act="select" data-id="'+esc(f.id)+'">'+esc(f.label)+(f.status==='fixed'?' ✓':'')+'</button>';}).join('') + '<button class="btn primary" data-act="gate">Deploy gate</button></div><p class="lede">Move with W A S D or the arrow keys, or the stick on a touch screen. Drag to turn the camera, Q and R also turn it. Press E or the yellow button to use a ladder, the lift, a fault or the gate. M or the View button switches between follow, high and map views. Scroll, or use + and \u2212, to zoom. Anything standing between the camera and you turns see-through.</p>' +
       '<div class="row"><button class="btn" data-act="flat">Use the flat view instead</button></div>';
     document.getElementById('below').innerHTML = b;
     setPrompt(S.prompt);
@@ -2485,7 +2703,7 @@ progress { width:100%; height:16px; accent-color:var(--acid); }
     if (W3) { W3.dispose(); W3 = null; }
     document.body.classList.remove('playing');
     var fn = { home: home, card: card, iface: iface, pipe: pipe, done: done, notebook: notebook, academy: academy, exam: exam }[S.screen] || home;
-    app.innerHTML = fn();
+    app.innerHTML = fn(); drawMaps();
   }
 
   /* ---------- acting ---------- */
@@ -2520,6 +2738,11 @@ progress { width:100%; height:16px; accent-color:var(--acid); }
   }
 
   function handle(actName, id) {
+    if(actName==='concept'&&S.screen==='pipe'){S.conceptOpen=true;S.selected=null;S.gate=false;S.last=null;return render();}
+    if(actName==='concept-choice'&&S.conceptOpen)return chooseConcept(id);
+    if(actName==='concept-reset'&&S.conceptOpen){S.conceptOrder=[];S.conceptMessage='';return render();}
+    if(actName==='deploy'&&!S.conceptDone){S.conceptOpen=true;S.gate=false;S.selected=null;return render();}
+
     if (actName === 'academy') { if(S.busy)return; S.screen='academy';return render(); }
     if (actName === 'question') return startQuestion(academyBank().find(function(q){return q.id===id;}));
     if (actName === 'random-question') {var pool=filteredBank();return startQuestion(shuffle(pool.filter(function(q){return !played(q);}))[0]||shuffle(pool)[0]);}
@@ -2536,16 +2759,16 @@ progress { width:100%; height:16px; accent-color:var(--acid); }
       if (S.view && S.view.missionId === S.missionId && S.view.status !== 'deployed' && S.view.difficulty.id === wantDiff()) { S.screen = 'pipe'; return render(); }
       S.screen = 'iface'; return render();
     }
-    if (actName === 'replay') { S.view = null; S.screen = 'iface'; return render(); }
+    if (actName === 'replay') { S.conceptOpen=false; S.view = null; S.screen = 'iface'; return render(); }
     if (actName === 'hints') { S.progress.hints = !S.progress.hints; saveProgress(); return render(); }
-    if (actName === 'select') { S.selected = id || null; S.gate = false; S.last = null; return render(); }
-    if (actName === 'gate') { S.gate = true; S.selected = null; S.last = null; return render(); }
-    if (actName === 'closegate' || actName === 'closesheet') { S.gate = false; S.selected = null; return render(); }
+    if (actName === 'select') { S.conceptOpen=false; S.selected = id || null; S.gate = false; S.last = null; return render(); }
+    if (actName === 'gate') { S.conceptOpen=false; S.gate = true; S.selected = null; S.last = null; return render(); }
+    if (actName === 'closegate' || actName === 'closesheet') { S.conceptOpen=false; S.gate = false; S.selected = null; return render(); }
     if (actName === 'interact') { if (W3) W3.interact(); return; }
     if (actName === 'mapview') { if (W3) { S.viewName = W3.cycleView(); render(); } return; }
     if (actName === 'zoomin' || actName === 'zoomout') { if (W3) W3.zoom(actName === 'zoomin' ? 0.8 : 1.25); return; }
     if (actName === 'diff') { if (Sim.DIFFICULTIES[id]) { S.progress.difficulty = id; saveProgress(); } return render(); }
-    if (actName === 'flat') { S.flat = !S.flat; S.selected = null; S.gate = false; return render(); }
+    if (actName === 'flat') { S.conceptOpen=false; S.flat = !S.flat; S.selected = null; S.gate = false; return render(); }
     if (actName === 'tool') return send({ type: 'tool', faultId: S.selected, toolId: id });
     if (actName === 'repair') return send({ type: 'repair', faultId: S.selected, repairId: id });
     if (actName === 'review') return send({ type: 'review', faultId: S.selected, option: Number(id) });
@@ -2562,7 +2785,7 @@ progress { width:100%; height:16px; accent-color:var(--acid); }
     }
   });
   window.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && S.screen === 'pipe' && (S.selected || S.gate)) { e.preventDefault(); handle('closesheet'); }
+    if (e.key === 'Escape' && S.screen === 'pipe' && (S.selected || S.gate || S.conceptOpen)) { e.preventDefault(); handle('closesheet'); }
   });
   app.addEventListener('change',function(e){if(e.target.id==='req'){var f=document.getElementById('custom-fields'),active=e.target.value==='custom';f.hidden=!active;document.getElementById('own-question').required=active;document.getElementById('own-answer').required=active;}});
   app.addEventListener('submit', function (e) {
