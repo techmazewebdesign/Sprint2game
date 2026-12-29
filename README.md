@@ -70,3 +70,12 @@ Explore the six rescue worlds using interactive 3D survey, third-person, or firs
 Eight original operations span the interview coach (prompt, schema), restaurant (deterministic tools), archive (RAG and source validation), intelligence machine (intake, chunking, embeddings, hybrid retrieval, tool wiring and faithfulness), bridge (safe escalation), clinic (record validation), orbital station (recall and grounded responses), satellite (API payloads and signal delivery). Each uses a different map size and route length; seven types of practical repair interact with the real-time 3D simulation.
 
 Select Junior or Senior, then Easy, Medium or Hard before the campaign. Senior removes route assistance and sequence reference panels and increases repair damage. Easy allows more time and less damage; Hard times every incident. Timers progress during foreground play, including repair dialogs, and pause in mission control, knowledge vault and hidden tabs. Three campaign lives are followed by one ghost life. Damage or a missed deadline restarts the current incident and consumes one life; the fourth failure clears campaign completion. Notes, music settings and the 90-case training bank survive. Existing v1 notes and completion records are retained separately; new v2 campaign begins at the interview studio.
+
+### Physical field work
+
+The eight rescue environments now include moving machinery, collision damage,
+interlocked gates and service points that require nearby timed tool use.
+Twelve existing tasks are rendered as in-world repairs, with field routes,
+relay panels and physical alignment. The original 90 training cases remain
+available independently of the campaign. Junior navigation can guide the
+engineer; Senior clearance requires manual exploration.
