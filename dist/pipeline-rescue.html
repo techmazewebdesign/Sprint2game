@@ -5825,6 +5825,11 @@ function mount(parent,mission,callbacks={}){
  // Overhead cable tray and structural flanges frame the first-person view.
  for(let side of [-1,1]){box(CX,roofHeight-.38,CZ+side*(wallSpan-.55),CL-.2,.16,.28,metalB,0,coreOverhead);tube(CX,3.12,CZ+side*(wallSpan-.5),.09,CL-.3,metalA,coreShell);}
  for(let k=0;k<c.end-c.x;k+=3){let [X,Z]=point(c.x+k,c.mid);box(X,.026,Z,1.5,.04,.16,0x82919c,0,coreShell);for(let side of [-1,1]){box(X,3.24,Z+side*(wallSpan-.2),.36,.40,.22,metalA,0,coreShell);box(X,2.96,Z+side*(wallSpan-.28),.75,.11,.08,coreAccent,coreAccent,coreShell);}}
+ // Complete the enclosure at the rear: tall, textured end cap and roof-to-wall trim.
+ let endX=point(c.end+.50,c.mid)[0];box(endX,roofHeight/2,CZ,.18,roofHeight,wallSpan*2+.24,metalB,0,coreShell);
+ for(let z=-Math.floor(wallSpan-.5);z<=Math.floor(wallSpan-.5);z+=2){let panel=mesh(G('plane',1.72,2.86),panelMaterial,endX-.101,1.73,CZ+z,coreShell);panel.rotation.y=-Math.PI/2;box(endX-.115,3.35,CZ+z,.10,.24,1.75,metalA,0,coreShell);box(endX-.135,.26,CZ+z,.14,.12,1.7,dark,0,coreShell);}
+ for(let side of [-1,1]){box(CX,3.57,CZ+side*wallSpan,CL,.52,.21,metalB,0,coreShell);box(CX,3.32,CZ+side*(wallSpan-.12),CL,.09,.11,metalA,0,coreShell);}
+ box(endX-.17,3.60,CZ,.12,.10,wallSpan*1.6,0xc3e6ee,0x709aa3,coreShell);
  // Distinct internal mechanisms in each rescue site: pistons, rotors, circulation or data racks.
  for(let i=0;i<Math.floor((c.end-c.x+1)/2);i++){let [X,Z]=point(c.x+i*2+.55,c.mid),g=group(X,0,Z);
   if(c.kind==='piston'){for(let side of [-1,1]){let z=side*(sideRun+.02);tube(0,.82,z,.36,1.3,metalB,g);flange(-.63,.82,z,.42,g);flange(.63,.82,z,.42,g);let stem=group(.35,.82,z,g);tube(.35,0,0,.13,.9,metalA,stem);coreMoving.push({obj:stem,kind:'piston',base:.35});}}
