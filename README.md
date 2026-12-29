@@ -148,3 +148,6 @@ the difficulty-specific tolerance, a timed lock-in, travel to a second backup
 relay and verification. Successful rescues are recorded in the knowledge vault.
 The 90-case training bank and existing life, difficulty and upgrade systems
 remain unchanged.
+
+## Adventure HUD
+Deploy or resume a rescue to enter the full-viewport adventure by default. The HUD recommends the next available task, its direction and distance, and shows the relevant controls at the repair station. Junior engineers can tap Navigate; seniors can use the minimap or full facility map and explore independently. Details returns to the expanded mission dashboard without resetting movement, repairs, or the clock. Enter adventure returns to immersive play. Camera offers the available perspectives and Tools exposes the field controls. Native browser fullscreen depends on device support; iPhone uses a full-viewport layout. The minimap highlights the recommended target with a light ring. Guidance is not a restriction: alternate routes, discoveries and repair methods remain available.
