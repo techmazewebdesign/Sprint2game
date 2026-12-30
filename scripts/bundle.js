@@ -7,7 +7,7 @@ const out = [
   '<title>Rescue Protocol — Engineering Adventure</title>',
   '<meta name="claude:search" content="An original rescue adventure: restore businesses, infrastructure and orbital systems, rescue stranded people and build engineering knowledge.">',
   '<meta name="claude:viewport-fit-sides" content="cover">',
-  '<style>\n' + read('client/style.css') + '\n' + read('client/adventure.css') + '\n' + read('client/coop.css') + '</style>',
+  '<style>\n' + read('client/style.css') + '\n' + read('client/adventure.css') + '\n' + read('client/coop.css') + '\n' + read('client/rescue-mission.css') + '</style>',
   '<div id="app"></div>',
   '<script>\n' + read('engine/sim.js') + '</script>',
   '<script>\n' + read('data/missions.js') + '</script>',
@@ -20,7 +20,10 @@ const out = [
   '<script>\n' + read('client/adventure3d.js') + '</script>',
   '<script>\n' + read('client/adventure.js') + '</script>',
   '<script>\n' + read('client/coop.js') + '</script>',
-  '<script>\n' + read('client/game.js') + '</script>'
+  '<script>\n' + read('client/game.js') + '</script>',
+  '<script>\n' + read('client/rescue-mission-core.js') + '</script>',
+  '<script>\n' + read('client/rescue-mission-scene.js') + '</script>',
+  '<script>\n' + read('client/rescue-mission.js') + '</script>'
 ].join('\n');
 fs.mkdirSync(path.join(root, 'dist'), { recursive: true });
 fs.writeFileSync(path.join(root, 'dist/pipeline-rescue.html'), out);

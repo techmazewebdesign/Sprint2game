@@ -1,0 +1,9 @@
+const test=require('node:test'),assert=require('node:assert/strict'),M=require('../client/rescue-mission-core.js');
+function at(s,x,z){s.x=x;s.z=z;}
+test('mission starts stopped, movement continuous and wait free',()=>{let s=M.create();M.move(s,0,-1,.05);assert.equal(s.z,8.5);s.started=true;M.move(s,0,-1,.05);assert.ok(s.z<8.5&&s.z>8.2);});
+test('collision blocks machine and wall',()=>{let s=M.create();s.started=true;at(s,-3.3,4);for(let i=0;i<40;i++)M.move(s,-1,0,.05);assert.ok(s.x>=-3.39);at(s,0,-23.3);M.move(s,0,-1,.05);assert.ok(s.z>=-23.4);});
+test('power must be nearby and in correct order',()=>{let s=M.create();s.started=true;assert.equal(M.interact(s),'far');assert.equal(M.circuit(s,'isolate'),false);at(s,-2.5,4.5);assert.equal(M.interact(s),'circuit');assert.equal(M.circuit(s,'verify'),false);assert.equal(M.circuit(s,'isolate'),true);assert.equal(M.circuit(s,'bypass'),true);assert.equal(M.circuit(s,'verify'),true);assert.equal(s.stage,1);});
+test('oxygen hold requires power, proximity and time',()=>{let s=M.create();s.started=true;at(s,-2.5,4.5);for(let k of ['isolate','bypass','verify'])M.circuit(s,k);M.tick(s,.1,true);assert.equal(s.pressure,0);at(s,2.5,-7);for(let i=0;i<10;i++)M.tick(s,.1,false);assert.equal(s.pressure,0);for(let i=0;i<26;i++)M.tick(s,.1,true);assert.equal(s.stage,2);});
+test('crew must reach airlock to complete',()=>{let s=M.create();s.started=true;at(s,-2.5,4.5);for(let k of ['isolate','bypass','verify'])M.circuit(s,k);at(s,2.5,-7);for(let i=0;i<26;i++)M.tick(s,.1,true);at(s,-1.6,-19);assert.equal(M.interact(s),'escort');at(s,0,10.4);assert.equal(M.interact(s),'wait');for(let i=0;i<150;i++)M.tick(s,.1);assert.equal(M.interact(s),'success');assert.equal(s.won,true);});
+test('pause and oxygen timeout',()=>{let s=M.create();s.started=true;s.remaining=.05;s.paused=true;M.tick(s,.1);assert.equal(s.remaining,.05);s.paused=false;M.tick(s,.1);assert.equal(s.failed,true);assert.equal(M.interact(s),'far');});
+

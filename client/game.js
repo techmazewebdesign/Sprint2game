@@ -2,6 +2,7 @@
    With the local server running, the server decides. Without it, the same engine runs here (offline solo mode). */
 (function () {
   'use strict';
+  if(!new URLSearchParams(location.search).get('mode')||new URLSearchParams(location.search).get('mode')==='mission')return;
   var Sim = window.PipelineSim, Missions = window.PipelineMissions, Lab = window.EngineerLab;
   var app = document.getElementById('app');
   var S = { screen: 'adventure', online: false, missionId: null, gameId: null, local: null, view: null, selected: null, last: null, busy: false, questionIndex: 0, custom: null, conceptOpen:false, conceptDone:false, conceptChoices:[], conceptOrder:[], conceptMessage:'', academyLevel: 'all', search: '', exam: null, progress: loadProgress() };

@@ -180,3 +180,13 @@ NPCs retain personal goals, memories, needs, ambitions, experience and up to fou
 
 ### Academy and robotics (world v8)
 Households have persistent members and student education progress, with operational academies enabling learning. Citizens retain education and career tiers alongside ambitions and relationships. In-game maintenance robots use strictly bounded three-step programs (survey, repair, patrol), move toward local targets, consume battery charge for repairs, and can be paused or recharged with energy. Context-sensitive game assistants give guidance from the player's current world state, without external services or model calls. The factory designer chooses a production module and compact/industrial configuration, applied to newly built owned factories; spacecraft designs choose chassis and paint, with bounded flight speed differences and distinct geometry. The pilot allows 32 active sessions; the original request cap remains. Educational and economic simulations advance through online activity.
+
+## Blackout on Asteria — focused playable rescue episode
+
+Default landing page (or `?mode=mission`): a local, real-time third-person rescue episode with continuous WASD/arrow-key or touch joystick movement, collisions, drag-to-look camera, optional first-person view, minimap, interaction prompts and oxygen reserve timer. Restore the power bus using the isolation → backup → validation sequence, hold the oxygen regulator, locate the crew member, escort them to the evacuation airlock. Completion is recorded locally. No multiplayer data is changed by this mode.
+
+Original procedural station interior (textured floor and wall panels, service racks, tanks, pipes, lighting, observation viewport, articulated suits) uses static and avatar instancing to limit draw calls. The mobile renderer adapts quality; it is not photorealistic and physical-device performance is not certified.
+
+Existing multiplayer: `?mode=coop` (unchanged); previous adventure/learning modes: `?mode=legacy`. No new backend, external services or paid credits.
+
+Regression: `npm test` (including six mission rules tests); `npm run bundle`. The iPhone Safari simulator harness is `tests/blackout-ios-qa.html` (serve the parent folder and copy the harness there, as in previous mobile QA). It drives keyboard and touch events, camera drag / toggle, pause, map, wrong and correct circuit sequences, hold-to-regulate, crew escort and evacuation without directly modifying the game state.
