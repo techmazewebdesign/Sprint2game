@@ -22,6 +22,7 @@ const out = [
   '<script>\n' + read('client/coop.js') + '</script>',
   '<script>\n' + read('client/game.js') + '</script>',
   '<script>\n' + read('client/rescue-mission-core.js') + '</script>',
+  '<script>\n' + read('client/rescue-service-scene.js') + '</script>',
   '<script>\n' + read('client/rescue-mission-scene.js') + '</script>',
   '<script>\n' + read('client/rescue-mission.js') + '</script>'
 ].join('\n');

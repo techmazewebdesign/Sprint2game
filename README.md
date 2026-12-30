@@ -190,3 +190,10 @@ Original procedural station interior (textured floor and wall panels, service ra
 Existing multiplayer: `?mode=coop` (unchanged); previous adventure/learning modes: `?mode=legacy`. No new backend, external services or paid credits.
 
 Regression: `npm test` (including six mission rules tests); `npm run bundle`. The iPhone Safari simulator harness is `tests/blackout-ios-qa.html` (serve the parent folder and copy the harness there, as in previous mobile QA). It drives keyboard and touch events, camera drag / toggle, pause, map, wrong and correct circuit sequences, hold-to-regulate, crew escort and evacuation without directly modifying the game state.
+
+### Blackout — hands-on field service update
+The older button-based power and oxygen challenge has been replaced by a single-canvas 3D service view. Physically drag the isolator lever, seat and rotate the driver, extract the failed cartridge, insert a replacement and attach the diagnostic probe; then fit the wrench and rotate the oxygen regulator. Invalid drops do not advance the repair. All interactions operate on fictional equipment; this is not a real-world electrical or life-support procedure.
+
+The engineer and crew now have articulated elbows/knees, alternating gait and a subtle body bob, modeled suit accessories, oxygen cylinders, tool pouch, fabric surfaces, and increased material/lighting detail. The service scene reuses the deck WebGL renderer, with separate geometry disposal on exit. The old multiplayer world and educational adventure modes are unchanged.
+
+`tests/blackout-ios-qa.html` drives the complete mission using synthetic mouse/touch pointer events projected onto the visible 3D geometry. It checks wrong placement, the six power steps, wrench fitting/rotation, movement, camera, escort and evacuation. `npm test`: 210 tests. Simulator frame-rate samples are not a physical-device guarantee.
